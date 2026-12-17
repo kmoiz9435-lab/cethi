@@ -55,6 +55,11 @@ class SettingController extends Controller
         return back()->with('success', 'Naya user add ho gaya.');
     }
 
+    public function editUser(User $user)
+    {
+        return view('settings.user_form', compact('user'));
+    }
+
     public function updateUser(Request $request, User $user)
     {
         $data = $request->validate([

@@ -1,59 +1,130 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Cethi Brother – Business Management System
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Laravel 12 + MySQL par bana hua complete business management system (Transport / Port / Container business ke liye).
 
-## About Laravel
+## Modules
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+| Module | Kya hai |
+|---|---|
+| Dashboard | KPI cards, job order status chart, recent orders, recent activities, receivables / payables / net balance |
+| Job Orders | Customer, description, container size, qty, rate, total, status, print |
+| Transport | Trips (vehicle, driver, route, fare, diesel, other expense) + Vehicles list |
+| Port | Gate-in / gate-out / empty return entries aur port charges |
+| **Deposits** | Security deposits (shipping lines ke paas jama paisa) + refund / deduction tracking |
+| Shipping Lines | Maersk, MSC, CMA CGM etc. aur line-wise deposit hisab |
+| Customers | Profiles, ledger (billed / received / balance), payments |
+| Investors | Investment, profit paid, withdrawal, net capital |
+| Expenses | Category wise kharche, date / category filters |
+| Staff | Employees, salary, advance, bonus aur payments |
+| Reports | Deposits, customer ledger, job order profit/loss, expenses, salary, investors (printable) |
+| Settings | Company info + users (sirf Admin) |
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Security Deposit Workflow
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+1. **Deposit diya** → naya deposit banayein → status **Pending** (outstanding = poora amount).
+2. **Empty container wapas + refund mila** → deposit khol kar **Empty Return / Refund** form bharein:
+   - Empty return date
+   - Refund amount received
+   - Deduction reason (agar kuch kata ho)
+3. Status khud update ho jata hai:
+   - Poora refund → **Refunded**
+   - Kuch refund, kuch kata → **Partial**
+   - Kuch bhi refund nahi → **Deducted**
 
-## Learning Laravel
+Har deposit ka **Print Receipt** bhi mojood hai. Dashboard par outstanding deposits ka total alag card mein nazar aata hai.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## Login Credentials (demo)
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+| Role | Email | Password | Access |
+|---|---|---|---|
+| Admin | `admin@cethibrother.com` | `admin123` | Sab kuch + Settings/Users |
+| Accountant | `accountant@cethibrother.com` | `accountant123` | Saara data entry, refunds, payments, reports (Settings nahi) |
+| Staff | `staff@cethibrother.com` | `staff123` | Sirf view (koi add/edit/delete nahi) |
 
-## Laravel Sponsors
+> Pehle login ke baad **Settings → Change My Password** se passwords zaroor badal lein.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Chalane ka tareeqa
 
-### Premium Partners
+### Option 1: XAMPP (Apache + MySQL)
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+1. XAMPP mein **Apache** aur **MySQL** start karein.
+2. Browser mein kholein: `http://localhost/cethi-brother/public`
+3. Database already bana hua hai: `cethi` (MySQL, user `root`, empty password).
 
-## Contributing
+Agar database dobara seed karna ho:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+cd C:\xampp\htdocs\cethi-brother
+php artisan migrate:fresh --seed --force
+```
 
-## Code of Conduct
+### Option 2: Laravel dev server
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+cd C:\xampp\htdocs\cethi-brother
+php artisan serve
+```
 
-## Security Vulnerabilities
+Phir kholein: `http://127.0.0.1:8000`
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### Requirements
 
-## License
+- PHP 8.2+
+- MySQL 5.7+ / MariaDB
+- Composer dependencies already installed (`vendor/` mojood hai)
+- Koi `npm install` / build ki zaroorat nahi – CSS/JS `public/assets` mein plain files hain.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Database
+
+`.env` mein:
+
+```
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=cethi
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+Agar database na ho to pehle banayein:
+
+```sql
+CREATE DATABASE cethi CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+## Sample Data
+
+Seeder mein demo data mojood hai taake system chalta hua dikhe:
+
+- 3 users (admin / accountant / staff)
+- 5 shipping lines, 8 customers, 3 vehicles, 5 staff, 3 investors
+- 12 job orders (JO-0001 … JO-0012)
+- 8 security deposits (SD-0001 … SD-0008) – kuch pending, partial, refunded
+- 8 transport trips, 6 port entries, 12 expenses
+- Customer payments, staff payments aur activity log
+
+Asli use ke liye ye sample data delete/replace kar dein (ya `migrate:fresh --seed` ke bajaye sirf `migrate:fresh` chalayein aur apna data entry karein).
+
+## Technical Notes
+
+- **Framework:** Laravel 12 (PHP 8.2)
+- **Database:** MySQL (`cethi`)
+- **Auth:** Laravel session auth + custom `role` middleware (`admin`, `accountant`, `staff`)
+- **Frontend:** Blade templates, custom CSS (`public/assets/css/app.css`), vanilla JS (`public/assets/js/app.js`) – koi CDN ya build step nahi
+- **Print:** Job Order aur Deposit Receipt ke print-friendly layouts (browser se Print / Save as PDF)
+- **Activity log:** har add/edit/delete/refund activity `activities` table mein record hoti hai aur dashboard par dikhti hai
+
+## Folder Structure (important files)
+
+```
+app/Http/Controllers/       Controllers (Dashboard, Deposit, JobOrder, ...)
+app/Models/                 Eloquent models
+app/Support/helpers.php     pkr(), fmt_date(), status_badge(), log_activity(), next_number()
+database/migrations/        2026_12_17_000001_create_cethi_module_tables.php (saari tables)
+database/seeders/           DatabaseSeeder.php (demo data)
+resources/views/            Blade views (layouts, modules, prints)
+public/assets/css/app.css   Poora design system
+public/assets/js/app.js     Dropdowns, confirm delete, totals preview
+routes/web.php              Saari routes (role based groups)
+```

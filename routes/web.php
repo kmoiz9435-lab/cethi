@@ -33,6 +33,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/change-password', [ProfileController::class, 'showPassword'])->name('password.form');
     Route::post('/change-password', [ProfileController::class, 'updatePassword'])->name('password.update');
 
+    // Create routes must be declared before {id} routes
+    Route::middleware('role:admin,accountant')->group(function () {
+        Route::get('/job-orders/create', [JobOrderController::class, 'create'])->name('job-orders.create');
+        Route::get('/customers/create', [CustomerController::class, 'create'])->name('customers.create');
+        Route::get('/deposits/create', [DepositController::class, 'create'])->name('deposits.create');
+        Route::get('/investors/create', [InvestorController::class, 'create'])->name('investors.create');
+        Route::get('/staff/create', [StaffController::class, 'create'])->name('staff.create');
+    });
+
     // Job Orders
     Route::get('/job-orders', [JobOrderController::class, 'index'])->name('job-orders.index');
     Route::get('/job-orders/{jobOrder}', [JobOrderController::class, 'show'])->name('job-orders.show');
@@ -71,14 +80,12 @@ Route::middleware('auth')->group(function () {
 
     // Write access: admin + accountant
     Route::middleware('role:admin,accountant')->group(function () {
-        Route::get('/job-orders/create', [JobOrderController::class, 'create'])->name('job-orders.create');
         Route::post('/job-orders', [JobOrderController::class, 'store'])->name('job-orders.store');
         Route::get('/job-orders/{jobOrder}/edit', [JobOrderController::class, 'edit'])->name('job-orders.edit');
         Route::put('/job-orders/{jobOrder}', [JobOrderController::class, 'update'])->name('job-orders.update');
         Route::patch('/job-orders/{jobOrder}/status', [JobOrderController::class, 'updateStatus'])->name('job-orders.status');
         Route::delete('/job-orders/{jobOrder}', [JobOrderController::class, 'destroy'])->name('job-orders.destroy');
 
-        Route::get('/customers/create', [CustomerController::class, 'create'])->name('customers.create');
         Route::post('/customers', [CustomerController::class, 'store'])->name('customers.store');
         Route::get('/customers/{customer}/edit', [CustomerController::class, 'edit'])->name('customers.edit');
         Route::put('/customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
@@ -86,7 +93,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/customers/{customer}/payments', [CustomerController::class, 'storePayment'])->name('customers.payments.store');
         Route::delete('/payments/{payment}', [CustomerController::class, 'destroyPayment'])->name('payments.destroy');
 
-        Route::get('/deposits/create', [DepositController::class, 'create'])->name('deposits.create');
         Route::post('/deposits', [DepositController::class, 'store'])->name('deposits.store');
         Route::get('/deposits/{deposit}/edit', [DepositController::class, 'edit'])->name('deposits.edit');
         Route::put('/deposits/{deposit}', [DepositController::class, 'update'])->name('deposits.update');
@@ -105,6 +111,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/transport/{transport}', [TransportController::class, 'update'])->name('transport.update');
         Route::delete('/transport/{transport}', [TransportController::class, 'destroy'])->name('transport.destroy');
 
+        Route::get('/vehicles/create', [VehicleController::class, 'create'])->name('vehicles.create');
         Route::post('/vehicles', [VehicleController::class, 'store'])->name('vehicles.store');
         Route::get('/vehicles/{vehicle}/edit', [VehicleController::class, 'edit'])->name('vehicles.edit');
         Route::put('/vehicles/{vehicle}', [VehicleController::class, 'update'])->name('vehicles.update');
@@ -116,7 +123,6 @@ Route::middleware('auth')->group(function () {
         Route::put('/port/{port}', [PortController::class, 'update'])->name('port.update');
         Route::delete('/port/{port}', [PortController::class, 'destroy'])->name('port.destroy');
 
-        Route::get('/investors/create', [InvestorController::class, 'create'])->name('investors.create');
         Route::post('/investors', [InvestorController::class, 'store'])->name('investors.store');
         Route::get('/investors/{investor}/edit', [InvestorController::class, 'edit'])->name('investors.edit');
         Route::put('/investors/{investor}', [InvestorController::class, 'update'])->name('investors.update');
@@ -130,7 +136,6 @@ Route::middleware('auth')->group(function () {
         Route::put('/expenses/{expense}', [ExpenseController::class, 'update'])->name('expenses.update');
         Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
 
-        Route::get('/staff/create', [StaffController::class, 'create'])->name('staff.create');
         Route::post('/staff', [StaffController::class, 'store'])->name('staff.store');
         Route::get('/staff/{staff}/edit', [StaffController::class, 'edit'])->name('staff.edit');
         Route::put('/staff/{staff}', [StaffController::class, 'update'])->name('staff.update');
@@ -144,7 +149,16 @@ Route::middleware('auth')->group(function () {
         Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
         Route::post('/settings/company', [SettingController::class, 'updateCompany'])->name('settings.company');
         Route::post('/settings/users', [SettingController::class, 'storeUser'])->name('settings.users.store');
+        Route::get('/settings/users/{user}/edit', [SettingController::class, 'editUser'])->name('settings.users.edit');
         Route::put('/settings/users/{user}', [SettingController::class, 'updateUser'])->name('settings.users.update');
         Route::delete('/settings/users/{user}', [SettingController::class, 'destroyUser'])->name('settings.users.destroy');
     });
 });
+
+// TEMP-PREVIEW-ROUTE (remove after QA)
+if (app()->environment('local')) {
+    Route::get('/_preview-login', function () {
+        auth()->loginUsingId((int) request('id', 1));
+        return redirect(request('to', '/'));
+    });
+}

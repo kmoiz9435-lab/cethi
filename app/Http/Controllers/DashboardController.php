@@ -57,7 +57,11 @@ class DashboardController extends Controller
         $received = (float) CustomerPayment::sum('amount');
         $customerDue = max(0, $billed - $received);
         $receivables = $customerDue + $depositTotals['outstanding'];
-        $payables = max(0, $investment);
+
+        $monthlyPayroll = (float) \App\Models\Staff::where('is_active', true)->sum('salary');
+        $paidSalaryThisMonth = (float) \App\Models\StaffPayment::where('type', 'salary')
+            ->where('for_month', $now->format('Y-m'))->sum('amount');
+        $payables = max(0, $monthlyPayroll - $paidSalaryThisMonth);
         $netBalance = $receivables - $payables;
 
         // Notification data

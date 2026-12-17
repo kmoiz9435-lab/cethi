@@ -22,6 +22,11 @@ class VehicleController extends Controller
         return view('transport.vehicles', compact('vehicles'));
     }
 
+    public function create()
+    {
+        return view('transport.vehicle_form', ['vehicle' => new Vehicle(['ownership' => 'company', 'is_active' => true])]);
+    }
+
     public function store(Request $request)
     {
         $data = $this->validated($request);

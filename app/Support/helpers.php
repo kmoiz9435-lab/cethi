@@ -56,7 +56,16 @@ if (! function_exists('status_badge')) {
     function status_badge(string $status): string
     {
         $label = e(status_label($status));
-        return '<span class="badge badge-' . e($status) . '">' . $label . '</span>';
+        $icons = [
+            'completed' => '<polyline points="20 6 9 17 4 12"/>',
+            'in_progress' => '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>',
+            'pending' => '<circle cx="12" cy="12" r="9"/><polyline points="12 7.5 12 12 15 14"/>',
+            'cancelled' => '<line x1="6.5" y1="6.5" x2="17.5" y2="17.5"/><line x1="17.5" y1="6.5" x2="6.5" y2="17.5"/>',
+        ];
+        $icon = isset($icons[$status])
+            ? '<svg class="badge-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $icons[$status] . '</svg>'
+            : '';
+        return '<span class="badge badge-' . e($status) . '">' . $icon . $label . '</span>';
     }
 }
 

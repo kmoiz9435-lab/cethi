@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 170" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Container port with crane and stacked shipping containers">
+  <defs>
+    <g id="box">
+      <rect width="58" height="21" rx="1.6"/>
+      <path d="M5 3V18M11 3V18M17 3V18M23 3V18M29 3V18M35 3V18M41 3V18M47 3V18M53 3V18" stroke="#000" stroke-opacity=".2" stroke-width="1.2"/>
+      <rect x="1" y="1" width="56" height="2.6" fill="#fff" opacity=".16"/>
+      <rect x="1" y="17.6" width="56" height="2.4" fill="#000" opacity=".24"/>
+    </g>
+    <linearGradient id="topFade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0c213d" stop-opacity="1"/>
+      <stop offset=".2" stop-color="#0c213d" stop-opacity=".72"/>
+      <stop offset=".42" stop-color="#0c213d" stop-opacity=".14"/>
+      <stop offset=".55" stop-color="#0c213d" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#061227" stop-opacity="0"/>
+      <stop offset="1" stop-color="#061227" stop-opacity=".85"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f5b53c" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#f5b53c" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#f5b53c" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- ambient glow -->
+  <ellipse cx="100" cy="162" rx="130" ry="32" fill="url(#glow)"/>
+
+  <!-- quay crane silhouette (right side, behind the stacks) -->
+  <g stroke="#6b93c9" fill="none" stroke-linecap="round" opacity=".7">
+    <path d="M182 148V38M218 148V38M182 86H218M182 120H218" stroke-width="2.4"/>
+    <path d="M150 38H230M182 38L194 16L218 38" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M194 16L120 44M194 16L226 36" stroke-width="1.5" opacity=".85"/>
+    <path d="M120 44V66M136 39V58" stroke-width="1.3" opacity=".85"/>
+    <rect x="113" y="66" width="15" height="6" rx="1" fill="#6b93c9" stroke="none"/>
+    <rect x="110" y="72" width="21" height="9" rx="1" fill="#527aad" stroke="none" opacity=".95"/>
+  </g>
+
+  <!-- container stacks (bottom to top) -->
+  <use href="#box" x="-12" y="144" fill="#25558c"/>
+  <use href="#box" x="47" y="144" fill="#c9781f"/>
+  <use href="#box" x="106" y="144" fill="#1f8b85"/>
+  <use href="#box" x="165" y="144" fill="#2f6ea8"/>
+
+  <use href="#box" x="4" y="122" fill="#b04b36"/>
+  <use href="#box" x="63" y="122" fill="#c1901e"/>
+  <use href="#box" x="122" y="122" fill="#2f6ea8"/>
+  <use href="#box" x="181" y="122" fill="#1f8b85"/>
+
+  <use href="#box" x="-8" y="100" fill="#2f6ea8"/>
+  <use href="#box" x="51" y="100" fill="#c9781f"/>
+  <use href="#box" x="110" y="100" fill="#c1901e"/>
+
+  <use href="#box" x="6" y="78" fill="#1f8b85"/>
+  <use href="#box" x="65" y="78" fill="#2f6ea8"/>
+  <use href="#box" x="124" y="78" fill="#b04b36"/>
+
+  <use href="#box" x="34" y="56" fill="#c9781f"/>
+  <use href="#box" x="93" y="56" fill="#2f6ea8"/>
+
+  <!-- blend top into sidebar + darker base -->
+  <rect width="232" height="170" fill="url(#topFade)"/>
+  <rect y="154" width="232" height="16" fill="url(#base)"/>
+</svg>
