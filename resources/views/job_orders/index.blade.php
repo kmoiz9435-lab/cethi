@@ -55,11 +55,12 @@
                         <th>Job Order No.</th>
                         <th>Customer</th>
                         <th>Description</th>
-                        <th>Size</th>
-                        <th class="text-center">Qty</th>
-                        <th class="text-end">Rate</th>
-                        <th class="text-end">Total</th>
+                        <th>BL No.</th>
+                        <th>Container No.</th>
+                        <th>Packages</th>
+                        <th>Vessel</th>
                         <th>Status</th>
+                        <th>DO Status</th>
                         <th>Date</th>
                         <th class="text-end">Action</th>
                     </tr>
@@ -71,11 +72,18 @@
                             <td><a class="link" href="{{ route('job-orders.show', $order) }}">{{ $order->order_no }}</a></td>
                             <td>{{ $order->customer->name ?? '-' }}</td>
                             <td>{{ \Illuminate\Support\Str::limit($order->description, 34) }}</td>
-                            <td class="nowrap">{{ $order->size }}</td>
-                            <td class="text-center">{{ $order->qty }}</td>
-                            <td class="text-end num">{{ pkr($order->rate) }}</td>
-                            <td class="text-end num strong">{{ pkr($order->total_amount) }}</td>
+                            <td>{{ $order->bl_no ?: '-' }}</td>
+                            <td>{{ $order->container_no ?: '-' }}</td>
+                            <td>{{ $order->no_of_packages ?: '-' }}</td>
+                            <td>{{ $order->vessel_name ?: '-' }}</td>
                             <td>{!! status_badge($order->status) !!}</td>
+                            <td>
+                                @if(($order->do_status ?? 'pending') === 'received')
+                                    <span style="color:#059669;font-weight:600;font-size:0.82rem;">DO Received</span>
+                                @else
+                                    <span style="color:#dc2626;font-weight:600;font-size:0.82rem;">DO Pending</span>
+                                @endif
+                            </td>
                             <td class="nowrap">{{ fmt_date($order->order_date) }}</td>
                             <td>
                                 <div class="row-actions" style="justify-content:flex-end">

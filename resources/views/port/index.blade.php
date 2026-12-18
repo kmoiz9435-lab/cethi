@@ -22,7 +22,9 @@
 
     <div class="card">
         <div class="card-head">
-            <form class="filter-bar" style="margin:0; flex:1" method="GET" action="{{ route('port.index') }}">
+            <form class="filter-bar" style="margin:0; flex:1; flex-wrap:wrap" method="GET" action="{{ route('port.index') }}">
+                <input type="date" name="from_date" value="{{ request('from_date') }}" title="From Date">
+                <input type="date" name="to_date" value="{{ request('to_date') }}" title="To Date">
                 <div class="field grow">
                     <label>Search</label>
                     <input type="text" name="q" value="{{ request('q') }}" placeholder="Entry no, container no, port, description...">
@@ -83,6 +85,7 @@
                             <td>
                                 <div class="row-actions" style="justify-content:flex-end">
                                     @if(auth()->user()->canEdit())
+                                        <a class="btn btn-outline btn-icon btn-sm" href="{{ route('port.print', $entry) }}" target="_blank" title="Print Invoice">@include('partials.icon', ['name' => 'print'])</a>
                                         <a class="btn btn-outline btn-icon btn-sm" href="{{ route('port.edit', $entry) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>
                                         <form class="inline" method="POST" action="{{ route('port.destroy', $entry) }}" data-confirm="Port Entry {{ $entry->entry_no }} delete karni hai?">
                                             @csrf @method('DELETE')

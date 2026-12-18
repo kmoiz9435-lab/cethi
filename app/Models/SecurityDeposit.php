@@ -9,8 +9,11 @@ class SecurityDeposit extends Model
 {
     protected $fillable = [
         'deposit_no', 'shipping_line_id', 'job_order_id', 'container_no', 'container_size',
-        'deposit_amount', 'deposit_date', 'status', 'empty_return_date', 'refund_amount',
-        'refund_date', 'deduction_reason', 'remarks', 'created_by',
+        'deposit_amount', 'deposit_date', 'paid_by', 'investor_id', 'investor_commission_pct', 'investor_commission_amount',
+        'free_days', 'detention_rate_per_day',
+        'status', 'empty_return_date', 'detention_days', 'detention_amount',
+        'application_sent_at', 'application_note',
+        'refund_amount', 'refund_collected_by', 'refund_date', 'deduction_reason', 'remarks', 'created_by',
     ];
 
     public function shippingLine(): BelongsTo
@@ -21,6 +24,11 @@ class SecurityDeposit extends Model
     public function jobOrder(): BelongsTo
     {
         return $this->belongsTo(JobOrder::class);
+    }
+
+    public function investor(): BelongsTo
+    {
+        return $this->belongsTo(Investor::class);
     }
 
     public function isPending(): bool

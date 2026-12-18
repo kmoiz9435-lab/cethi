@@ -19,6 +19,21 @@
         @endforeach
     </div>
 
+    <div class="card no-print" style="margin-bottom:16px">
+        <div class="card-body">
+            <form class="filter-bar" style="margin:0;flex-wrap:wrap" method="GET" action="{{ route('reports') }}">
+                <input type="hidden" name="tab" value="{{ $tab }}">
+                <input type="text" name="q" value="{{ request('q') }}" placeholder="Search by name / no...">
+                <input type="date" name="from" value="{{ request('from') }}" title="From Date">
+                <input type="date" name="to" value="{{ request('to') }}" title="To Date">
+                <button type="submit" class="btn btn-dark">Filter</button>
+                @if(request('q') || request('from') || request('to'))
+                    <a href="{{ route('reports', ['tab' => $tab]) }}" class="btn btn-outline">Reset</a>
+                @endif
+            </form>
+        </div>
+    </div>
+
     {{-- ============ SECURITY DEPOSITS ============ --}}
     @if($tab === 'deposits')
         @php
@@ -81,6 +96,40 @@
             </div>
         </div>
 
+        @php
+            $byInvestor = $deposits->where('paid_by', 'investor')->whereNotNull('investor_id')->groupBy('investor_id');
+        @endphp
+        @if($byInvestor->count())
+            <div class="card" style="margin-bottom:16px">
+                <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'investors']) Investor wise Security Deposits</div></div>
+                <div class="card-body table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th>Investor</th>
+                            <th class="text-center">Deposits</th>
+                            <th class="text-end">Total Paid</th>
+                            <th class="text-end">Commission</th>
+                            <th class="text-end">Refunded</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach($byInvestor as $group)
+                            @php $inv = $group->first()->investor; @endphp
+                            <tr>
+                                <td><a class="link" href="{{ route('investors.show', $inv) }}">{{ $inv->name ?? 'Investor' }}</a></td>
+                                <td class="text-center">{{ $group->count() }}</td>
+                                <td class="text-end num">{{ pkr($group->sum('deposit_amount')) }}</td>
+                                <td class="text-end num">{{ pkr($group->sum('investor_commission_amount')) }}</td>
+                                <td class="text-end num" style="color:#059669">{{ pkr($group->sum('refund_amount')) }}</td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
+
         <div class="card">
             <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'deposits']) Outstanding Deposits (Pending / Partial)</div></div>
             <div class="card-body p0">
@@ -97,6 +146,7 @@
                             <th>Empty Return</th>
                             <th class="text-end">Outstanding</th>
                             <th>Status</th>
+                            <th class="no-print">Invoice</th>
                         </tr>
                         </thead>
                         <tbody>
@@ -111,6 +161,7 @@
                                 <td class="nowrap">{{ $d->empty_return_date ? fmt_date($d->empty_return_date) : '-' }}</td>
                                 <td class="text-end num strong v-red">{{ pkr($d->outstanding()) }}</td>
                                 <td>{!! status_badge($d->status) !!}</td>
+                                <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('deposits.print', $d) }}" target="_blank">@include('partials.icon', ['name' => 'print']) Invoice</a></td>
                             </tr>
                         @empty
                             <tr><td colspan="9" class="empty-row">Zabardast! Koi deposit pending nahi hai.</td></tr>
@@ -192,6 +243,7 @@
                             <th class="text-end">Expenses</th>
                             <th class="text-end">Profit / Loss</th>
                             <th>Status</th>
+                            <th class="no-print">Invoice</th>
                         </tr>
                         </thead>
                         <tbody>
@@ -215,6 +267,7 @@
                                 <td class="text-end num">{{ pkr($eCost) }}</td>
                                 <td class="text-end num strong {{ $profit < 0 ? 'v-red' : 'v-green' }}">{{ pkr($profit) }}</td>
                                 <td>{!! status_badge($o->status) !!}</td>
+                                <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('job-orders.print', $o) }}" target="_blank">@include('partials.icon', ['name' => 'print']) Invoice</a></td>
                             </tr>
                         @empty
                             <tr><td colspan="9" class="empty-row">Koi job order nahi.</td></tr>

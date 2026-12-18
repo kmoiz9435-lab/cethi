@@ -1,9 +1,9 @@
 @extends('partials.print-head')
 
-@section('title', 'Job Order ' . $order->order_no)
+@section('title', 'Invoice ' . $order->order_no)
 
 @section('doc-title')
-    <b>JOB ORDER</b>
+    <b>INVOICE / JOB ORDER</b>
     <span>{{ $order->order_no }}</span>
 @endsection
 
@@ -49,6 +49,49 @@
 
     @if($order->notes)
         <p style="margin-top:14px; font-size:13px"><b>Notes:</b> {{ $order->notes }}</p>
+    @endif
+
+    @if($order->transports->count())
+        <h3 style="margin-top:20px; font-size:14px">Transport</h3>
+        <div class="table-wrap" style="margin-top:8px">
+            <table class="tbl" style="border:1px solid #e2e7f0">
+                <thead><tr><th>Trip No.</th><th>Vehicle</th><th>Driver</th><th>Route</th><th class="text-end">Fare</th><th class="text-end">Diesel</th><th class="text-end">Other</th></tr></thead>
+                <tbody>
+                @foreach($order->transports as $tr)
+                    <tr>
+                        <td>{{ $tr->trip_no }}</td>
+                        <td>{{ $tr->vehicle->vehicle_no ?? '-' }}</td>
+                        <td>{{ $tr->driver_name }}</td>
+                        <td>{{ $tr->from_location }} &rarr; {{ $tr->to_location }}</td>
+                        <td class="text-end num">{{ pkr($tr->fare_amount) }}</td>
+                        <td class="text-end num">{{ pkr($tr->diesel_amount) }}</td>
+                        <td class="text-end num">{{ pkr($tr->other_expense) }}</td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+
+    @if($order->portEntries->count())
+        <h3 style="margin-top:20px; font-size:14px">Port Entries</h3>
+        <div class="table-wrap" style="margin-top:8px">
+            <table class="tbl" style="border:1px solid #e2e7f0">
+                <thead><tr><th>Entry No.</th><th>Type</th><th>Container</th><th>Port</th><th>Date</th><th class="text-end">Charges</th></tr></thead>
+                <tbody>
+                @foreach($order->portEntries as $pe)
+                    <tr>
+                        <td>{{ $pe->entry_no }}</td>
+                        <td>{{ ucwords(str_replace('_', ' ', $pe->entry_type)) }}</td>
+                        <td>{{ $pe->container_no }}</td>
+                        <td>{{ $pe->port_name }}</td>
+                        <td>{{ fmt_date($pe->entry_date) }}</td>
+                        <td class="text-end num">{{ pkr($pe->charges) }}</td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
     @endif
 
     @if($order->deposits->count())

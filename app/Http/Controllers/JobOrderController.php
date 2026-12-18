@@ -3,7 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Models\Investor;
+use App\Models\InvestorTransaction;
 use App\Models\JobOrder;
+use App\Models\PortEntry;
+use App\Models\SecurityDeposit;
+use App\Models\ShippingLine;
+use App\Models\Transport;
+use App\Models\Vehicle;
 use Illuminate\Http\Request;
 
 class JobOrderController extends Controller
@@ -40,6 +47,10 @@ class JobOrderController extends Controller
             'sizes' => ['20ft', '40ft', '40HC', 'Other'],
             'statuses' => ['pending', 'in_progress', 'completed', 'cancelled'],
             'selectedCustomer' => $request->query('customer_id'),
+            'vehicles' => Vehicle::orderBy('vehicle_no')->get(),
+            'shippingLines' => ShippingLine::orderBy('name')->get(),
+            'investors' => Investor::orderBy('name')->get(),
+            'transporters' => Transport::whereNotNull('transport_name')->orderBy('transport_name')->get(),
         ]);
     }
 
@@ -47,10 +58,15 @@ class JobOrderController extends Controller
     {
         $data = $this->validated($request);
         $data['order_no'] = next_number(JobOrder::class, 'order_no', 'JO');
+        $data['size'] = $data['size'] ?? 'N/A';
+        $data['qty'] = $data['qty'] ?? 1;
+        $data['rate'] = $data['rate'] ?? 0;
         $data['total_amount'] = round($data['qty'] * $data['rate'], 2);
+        $data['order_date'] = $data['order_date'] ?? now()->toDateString();
         $data['created_by'] = auth()->id();
 
         $order = JobOrder::create($data);
+        $this->saveStages($request, $order);
         log_activity('job_order', "Job Order {$order->order_no} created for {$order->customer->name}");
 
         return redirect()->route('job-orders.show', $order)->with('success', "Job Order {$order->order_no} ban gaya.");
@@ -70,14 +86,22 @@ class JobOrderController extends Controller
             'sizes' => ['20ft', '40ft', '40HC', 'Other'],
             'statuses' => ['pending', 'in_progress', 'completed', 'cancelled'],
             'selectedCustomer' => $jobOrder->customer_id,
+            'vehicles' => Vehicle::orderBy('vehicle_no')->get(),
+            'shippingLines' => ShippingLine::orderBy('name')->get(),
+            'investors' => Investor::orderBy('name')->get(),
+            'transporters' => Transport::whereNotNull('transport_name')->orderBy('transport_name')->get(),
         ]);
     }
 
     public function update(Request $request, JobOrder $jobOrder)
     {
         $data = $this->validated($request);
+        $data['size'] = $data['size'] ?? ($jobOrder->size ?: 'N/A');
+        $data['qty'] = $data['qty'] ?? ($jobOrder->qty ?: 1);
+        $data['rate'] = $data['rate'] ?? ($jobOrder->rate ?: 0);
         $data['total_amount'] = round($data['qty'] * $data['rate'], 2);
         $jobOrder->update($data);
+        $this->saveStages($request, $jobOrder);
         log_activity('job_order', "Job Order {$jobOrder->order_no} updated");
 
         return redirect()->route('job-orders.show', $jobOrder)->with('success', 'Job Order update ho gaya.');
@@ -105,20 +129,123 @@ class JobOrderController extends Controller
 
     public function print(JobOrder $jobOrder)
     {
-        $jobOrder->load(['customer', 'deposits.shippingLine']);
+        $jobOrder->load(['customer', 'deposits.shippingLine', 'transports.vehicle', 'portEntries.shippingLine']);
         return view('job_orders.print', ['order' => $jobOrder]);
+    }
+
+    private function saveStages(Request $request, JobOrder $order): void
+    {
+        if ($request->filled('transport_name') || $request->filled('transport_vehicle_id') || $request->filled('transport_driver_name') || $request->filled('transport_from') || $request->filled('transport_to')) {
+            Transport::create([
+                'trip_no' => next_number(Transport::class, 'trip_no', 'TR'),
+                'transport_name' => $request->input('transport_name'),
+                'transport_phone' => $request->input('transport_phone'),
+                'transport_address' => $request->input('transport_address'),
+                'vehicle_id' => $request->input('transport_vehicle_id') ?: null,
+                'job_order_id' => $order->id,
+                'driver_name' => $request->input('transport_driver_name') ?: 'TBD',
+                'driver_phone' => $request->input('transport_driver_phone'),
+                'from_location' => $request->input('transport_from') ?: 'Port',
+                'to_location' => $request->input('transport_to') ?: 'Destination',
+                'trip_date' => $request->input('transport_date') ?: $order->order_date,
+                'fare_amount' => (float) ($request->input('transport_fare') ?: 0),
+                'diesel_amount' => (float) ($request->input('transport_diesel') ?: 0),
+                'other_expense' => (float) ($request->input('transport_other') ?: 0),
+                'status' => 'scheduled',
+                'notes' => $request->input('transport_notes'),
+                'created_by' => auth()->id(),
+            ]);
+        }
+
+        if ($request->filled('port_container_no') || $request->filled('port_name') || (float) $request->input('port_charges') > 0) {
+            PortEntry::create([
+                'entry_no' => next_number(PortEntry::class, 'entry_no', 'PE'),
+                'entry_type' => $request->input('port_entry_type') ?: 'gate_in',
+                'container_no' => $request->input('port_container_no') ?: 'N/A',
+                'shipping_line_id' => $request->input('port_shipping_line_id') ?: null,
+                'job_order_id' => $order->id,
+                'port_name' => $request->input('port_name') ?: 'KICT',
+                'entry_date' => $request->input('port_date') ?: $order->order_date,
+                'charges' => (float) ($request->input('port_charges') ?: 0),
+                'description' => $request->input('port_description'),
+                'created_by' => auth()->id(),
+            ]);
+        }
+
+        if ($request->filled('shipline_shipping_line_id')) {
+            $depAmt = (float) ($request->input('shipline_deposit_amount') ?: 0);
+            $paidBy = $request->input('shipline_paid_by') ?: 'office';
+            $invId = $paidBy === 'investor' ? ($request->input('shipline_investor_id') ?: null) : null;
+            $pct = $paidBy === 'investor' ? (float) ($request->input('shipline_investor_commission_pct') ?: 0) : 0;
+            $commAmt = $paidBy === 'investor' ? round($depAmt * $pct / 100, 2) : 0;
+            $depDate = $request->input('shipline_deposit_date') ?: $order->order_date;
+
+            $existing = $order->deposits()->first();
+            $depositPayload = [
+                'shipping_line_id' => $request->input('shipline_shipping_line_id') ?: null,
+                'job_order_id' => $order->id,
+                'container_no' => $request->input('shipline_container_no') ?: 'N/A',
+                'container_size' => $order->size,
+                'deposit_amount' => $depAmt,
+                'deposit_date' => $depDate,
+                'paid_by' => $paidBy,
+                'investor_id' => $invId,
+                'investor_commission_pct' => $pct,
+                'investor_commission_amount' => $commAmt,
+                'remarks' => $request->input('shipline_remarks'),
+            ];
+
+            if ($existing) {
+                $existing->update($depositPayload);
+                $deposit = $existing;
+            } else {
+                $deposit = SecurityDeposit::create($depositPayload + [
+                    'deposit_no' => next_number(SecurityDeposit::class, 'deposit_no', 'SD'),
+                    'status' => 'held',
+                    'created_by' => auth()->id(),
+                ]);
+            }
+
+            if ($paidBy === 'investor' && $invId) {
+                InvestorTransaction::create([
+                    'investor_id' => $invId,
+                    'type' => 'investment',
+                    'amount' => $depAmt,
+                    'txn_date' => $depDate,
+                    'notes' => "Security Deposit {$deposit->deposit_no} (Commission: {$pct}% / " . pkr($commAmt) . ')',
+                    'created_by' => auth()->id(),
+                ]);
+            }
+        }
     }
 
     private function validated(Request $request): array
     {
         return $request->validate([
             'customer_id' => ['required', 'exists:customers,id'],
+            'consignee_name' => ['nullable', 'string', 'max:150'],
             'description' => ['required', 'string', 'max:2000'],
-            'size' => ['required', 'string', 'max:20'],
-            'qty' => ['required', 'integer', 'min:1'],
-            'rate' => ['required', 'numeric', 'min:0'],
+            'bl_no' => ['nullable', 'string', 'max:100'],
+            'container_no' => ['nullable', 'string', 'max:100'],
+            'no_of_packages' => ['nullable', 'string', 'max:150'],
+            'document_received_date' => ['nullable', 'date'],
+            'vessel_name' => ['nullable', 'string', 'max:150'],
+            'vessel_eta' => ['nullable', 'date'],
+            'release_order_status' => ['nullable', 'in:pending,cleared,hold'],
+            'release_order_date' => ['nullable', 'date'],
+            'do_status' => ['nullable', 'in:pending,received'],
+            'do_payment_amount' => ['nullable', 'numeric', 'min:0'],
+            'do_payment_date' => ['nullable', 'date'],
+            'gd_no' => ['nullable', 'string', 'max:100'],
+            'gd_date' => ['nullable', 'date'],
+            'gd_status' => ['nullable', 'in:pending,filed,examination,scanning,cleared,hold'],
+            'gd_remarks' => ['nullable', 'string', 'max:1000'],
+            'size' => ['nullable', 'string', 'max:20'],
+            'qty' => ['nullable', 'integer', 'min:1'],
+            'rate' => ['nullable', 'numeric', 'min:0'],
+            'custom_expense' => ['nullable', 'numeric', 'min:0'],
             'status' => ['required', 'in:pending,in_progress,completed,cancelled'],
-            'order_date' => ['required', 'date'],
+            'order_date' => ['nullable', 'date'],
             'delivery_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);

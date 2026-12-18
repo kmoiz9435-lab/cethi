@@ -26,6 +26,20 @@
                 @csrf
                 @if($order->exists) @method('PUT') @endif
 
+                <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:0.875rem;">
+                    <div><span style="color:#64748b;">Job Order No:</span> <b>{{ $order->exists ? $order->order_no : 'Auto (New)' }}</b></div>
+                    <div><span style="color:#64748b;">BL No:</span> <b id="wizard-bl-no">{{ old('bl_no', $order->bl_no) ?: '-' }}</b></div>
+                </div>
+
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;border-bottom:1px solid var(--border, #e5e7eb);padding-bottom:12px;">
+                    <button type="button" class="btn btn-primary stage-tab" data-target="1">1. Job Order</button>
+                    <button type="button" class="btn btn-outline stage-tab" data-target="2">2. GD Clearance</button>
+                    <button type="button" class="btn btn-outline stage-tab" data-target="3">3. Shipline</button>
+                    <button type="button" class="btn btn-outline stage-tab" data-target="4">4. Transport</button>
+                    <button type="button" class="btn btn-outline stage-tab" data-target="5">5. Port</button>
+                </div>
+
+                <div class="stage-panel" data-stage="1">
                 <div class="form-grid">
                     <div class="field">
                         <label for="customer_id">Customer <span class="req">*</span></label>
@@ -56,40 +70,60 @@
                     </div>
 
                     <div class="field">
-                        <label for="size">Size <span class="req">*</span></label>
-                        <select id="size" name="size" required>
-                            @foreach($sizes as $sz)
-                                <option value="{{ $sz }}" @selected(old('size', $order->size) === $sz)>{{ $sz }}</option>
-                            @endforeach
+                        <label for="consignee_name">Consignee Name (optional)</label>
+                        <input type="text" id="consignee_name" name="consignee_name" value="{{ old('consignee_name', $order->consignee_name) }}" placeholder="e.g. ABC Imports">
+                    </div>
+
+                    <div class="field">
+                        <label for="bl_no">BL No.</label>
+                        <input type="text" id="bl_no" name="bl_no" value="{{ old('bl_no', $order->bl_no) }}" placeholder="e.g. BL-123456">
+                        @error('bl_no') <div class="error-text">{{ $message }}</div> @enderror
+                    </div>
+
+                    <div class="field">
+                        <label for="container_no">Container No.</label>
+                        <input type="text" id="container_no" name="container_no" value="{{ old('container_no', $order->container_no) }}" placeholder="e.g. MSKU1234567">
+                        @error('container_no') <div class="error-text">{{ $message }}</div> @enderror
+                    </div>
+
+                    <div class="field">
+                        <label for="no_of_packages">No. of Packages</label>
+                        <input type="text" id="no_of_packages" name="no_of_packages" value="{{ old('no_of_packages', $order->no_of_packages) }}" placeholder="e.g. 120 Cartons / 10 Pallets">
+                        @error('no_of_packages') <div class="error-text">{{ $message }}</div> @enderror
+                    </div>
+
+                    <div class="field">
+                        <label for="document_received_date">Document Received Date</label>
+                        <input type="date" id="document_received_date" name="document_received_date" value="{{ old('document_received_date', $order->document_received_date ? \Illuminate\Support\Carbon::parse($order->document_received_date)->toDateString() : '') }}">
+                        @error('document_received_date') <div class="error-text">{{ $message }}</div> @enderror
+                    </div>
+
+                    <div class="field">
+                        <label for="vessel_name">Vessel Name</label>
+                        <input type="text" id="vessel_name" name="vessel_name" value="{{ old('vessel_name', $order->vessel_name) }}" placeholder="e.g. MV Maersk Karachi">
+                        @error('vessel_name') <div class="error-text">{{ $message }}</div> @enderror
+                    </div>
+
+                    <div class="field">
+                        <label for="vessel_eta">Vessel ETA Date</label>
+                        <input type="date" id="vessel_eta" name="vessel_eta" value="{{ old('vessel_eta', $order->vessel_eta ? \Illuminate\Support\Carbon::parse($order->vessel_eta)->toDateString() : '') }}">
+                        @error('vessel_eta') <div class="error-text">{{ $message }}</div> @enderror
+                    </div>
+
+                    <div class="field">
+                        <label for="release_order_status">Release Order Status</label>
+                        <select id="release_order_status" name="release_order_status">
+                            <option value="pending" @selected(old('release_order_status', $order->release_order_status ?? 'pending') === 'pending')>Pending (DO Not Cleared)</option>
+                            <option value="cleared" @selected(old('release_order_status', $order->release_order_status) === 'cleared')>Cleared (Ready for Shipline DO)</option>
+                            <option value="hold" @selected(old('release_order_status', $order->release_order_status) === 'hold')>Hold</option>
                         </select>
+                        <small style="color:#6b7280;font-size:0.78rem;">Jab tak Release Order Clear nahi hoga, Shipping Line se DO clear nahi hoga.</small>
                     </div>
 
                     <div class="field">
-                        <label for="qty">Quantity (containers) <span class="req">*</span></label>
-                        <input type="number" id="qty" name="qty" min="1" value="{{ old('qty', $order->qty ?? 1) }}" required>
-                        @error('qty') <div class="error-text">{{ $message }}</div> @enderror
-                    </div>
-
-                    <div class="field">
-                        <label for="rate">Rate per container (PKR) <span class="req">*</span></label>
-                        <input type="number" id="rate" name="rate" min="0" step="0.01" value="{{ old('rate', $order->rate ?? 0) }}" required>
-                        @error('rate') <div class="error-text">{{ $message }}</div> @enderror
-                    </div>
-
-                    <div class="field">
-                        <label>Total Amount (auto)</label>
-                        <div style="padding:9px 12px; background:#f7f9fd; border:1px solid #d9e0ec; border-radius:10px; font-weight:800" id="total_preview">PKR 0</div>
-                    </div>
-
-                    <div class="field">
-                        <label for="order_date">Order Date <span class="req">*</span></label>
-                        <input type="date" id="order_date" name="order_date" value="{{ old('order_date', $order->order_date ? \Illuminate\Support\Carbon::parse($order->order_date)->toDateString() : now()->toDateString()) }}" required>
-                        @error('order_date') <div class="error-text">{{ $message }}</div> @enderror
-                    </div>
-
-                    <div class="field">
-                        <label for="delivery_date">Delivery Date (optional)</label>
-                        <input type="date" id="delivery_date" name="delivery_date" value="{{ old('delivery_date', $order->delivery_date ? \Illuminate\Support\Carbon::parse($order->delivery_date)->toDateString() : '') }}">
+                        <label for="release_order_date">Release Order Date (Expected / Cleared)</label>
+                        <input type="date" id="release_order_date" name="release_order_date" value="{{ old('release_order_date', $order->release_order_date ? \Illuminate\Support\Carbon::parse($order->release_order_date)->toDateString() : '') }}">
+                        @error('release_order_date') <div class="error-text">{{ $message }}</div> @enderror
                     </div>
 
                     <div class="field col-2">
@@ -97,12 +131,342 @@
                         <textarea id="notes" name="notes" placeholder="Koi khaas hidayat...">{{ old('notes', $order->notes) }}</textarea>
                     </div>
                 </div>
+                </div>
 
-                <div class="form-actions">
-                    <a href="{{ $order->exists ? route('job-orders.show', $order) : route('job-orders.index') }}" class="btn btn-outline">Cancel</a>
-                    <button type="submit" class="btn btn-primary">{{ $order->exists ? 'Update Job Order' : 'Save Job Order' }}</button>
+                <div class="stage-panel" data-stage="2" style="display:none;">
+                    <p style="margin-bottom:12px;color:#6b7280;font-size:0.9rem;">GD Clearance details (status set karke aap Next step par ja sakte hain ya yahin save kar sakte hain):</p>
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="gd_no">GD No.</label>
+                            <input type="text" id="gd_no" name="gd_no" value="{{ old('gd_no', $order->gd_no) }}" placeholder="e.g. KAPE-HC-12345">
+                        </div>
+                        <div class="field">
+                            <label for="gd_date">GD Date</label>
+                            <input type="date" id="gd_date" name="gd_date" value="{{ old('gd_date', $order->gd_date ? \Illuminate\Support\Carbon::parse($order->gd_date)->toDateString() : '') }}">
+                        </div>
+                        <div class="field">
+                            <label for="gd_status">GD Status</label>
+                            <select id="gd_status" name="gd_status">
+                                <option value="pending" @selected(old('gd_status', $order->gd_status ?? 'pending') === 'pending')>Pending</option>
+                                <option value="filed" @selected(old('gd_status', $order->gd_status) === 'filed')>Filed</option>
+                                <option value="examination" @selected(old('gd_status', $order->gd_status) === 'examination')>Examination</option>
+                                <option value="scanning" @selected(old('gd_status', $order->gd_status) === 'scanning')>Scanning</option>
+                                <option value="cleared" @selected(old('gd_status', $order->gd_status) === 'cleared')>Cleared (Ready for Next Step)</option>
+                                <option value="hold" @selected(old('gd_status', $order->gd_status) === 'hold')>Hold</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="custom_expense">Custom Expense (PKR)</label>
+                            <input type="number" id="custom_expense" name="custom_expense" min="0" step="0.01" value="{{ old('custom_expense', $order->custom_expense ?? 0) }}" placeholder="e.g. 15000">
+                        </div>
+                        <div class="field col-2">
+                            <label for="gd_remarks">GD Remarks (optional)</label>
+                            <input type="text" id="gd_remarks" name="gd_remarks" value="{{ old('gd_remarks', $order->gd_remarks) }}" placeholder="Optional...">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stage-panel" data-stage="4" style="display:none;">
+                    <p style="margin-bottom:12px;color:#6b7280;font-size:0.9rem;">Transport details (optional — agar abhi entry nahi karni to skip kar sakte hain):</p>
+                    <div class="form-grid">
+                        <div class="field col-2">
+                            <label for="saved_transport_select">Select Saved Transport (optional)</label>
+                            <select id="saved_transport_select">
+                                <option value="">-- Select Saved Transport --</option>
+                                @foreach($transporters as $tr)
+                                    <option value="{{ $tr->id }}"
+                                            data-name="{{ $tr->transport_name }}"
+                                            data-phone="{{ $tr->transport_phone }}"
+                                            data-address="{{ $tr->transport_address }}">
+                                        {{ $tr->transport_name }}@if($tr->transport_phone) ({{ $tr->transport_phone }})@endif
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-2" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
+                            <div class="field" style="margin:0;">
+                                <label for="transport_name">Transport Name</label>
+                                <input type="text" id="transport_name" name="transport_name" value="{{ old('transport_name') }}" placeholder="e.g. Al-Madina Goods Transport">
+                            </div>
+                            <div class="field" style="margin:0;">
+                                <label for="transport_phone">Transport Phone</label>
+                                <input type="text" id="transport_phone" name="transport_phone" value="{{ old('transport_phone') }}" placeholder="03XX-XXXXXXX">
+                            </div>
+                            <div class="field" style="margin:0;">
+                                <label for="transport_address">Transport Address</label>
+                                <input type="text" id="transport_address" name="transport_address" value="{{ old('transport_address') }}" placeholder="e.g. Mauripur Road, Karachi">
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="transport_vehicle_no">Vehicle (No.)</label>
+                            <input type="text" id="transport_vehicle_no" name="transport_vehicle_no" value="{{ old('transport_vehicle_no') }}" placeholder="e.g. TKA-1234">
+                        </div>
+                        <div class="field">
+                            <label for="transport_demand_date">Demand Date</label>
+                            <input type="date" id="transport_demand_date" name="transport_demand_date" value="{{ old('transport_demand_date', now()->toDateString()) }}">
+                        </div>
+                        <div class="field">
+                            <label for="transport_driver_name">Driver Name</label>
+                            <input type="text" id="transport_driver_name" name="transport_driver_name" value="{{ old('transport_driver_name') }}" placeholder="e.g. Muhammad Aslam">
+                        </div>
+                        <div class="field">
+                            <label for="transport_driver_phone">Driver Phone</label>
+                            <input type="text" id="transport_driver_phone" name="transport_driver_phone" value="{{ old('transport_driver_phone') }}" placeholder="03XX-XXXXXXX">
+                        </div>
+                        <div class="field">
+                            <label for="transport_date">Gate Out Date</label>
+                            <input type="date" id="transport_date" name="transport_date" value="{{ old('transport_date', now()->toDateString()) }}">
+                        </div>
+                        <div class="field">
+                            <label for="transport_from">From Location (Port)</label>
+                            <select id="transport_from" name="transport_from">
+                                <option value="">-- Select Port --</option>
+                                <option value="KICT" @selected(old('transport_from') === 'KICT')>KICT</option>
+                                <option value="QICT" @selected(old('transport_from') === 'QICT')>QICT</option>
+                                <option value="SAPT" @selected(old('transport_from') === 'SAPT')>SAPT</option>
+                                <option value="KGTL" @selected(old('transport_from') === 'KGTL')>KGTL</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="transport_to">To Location (Border / Destination)</label>
+                            <input type="text" id="transport_to" name="transport_to" list="border-options" value="{{ old('transport_to') }}" placeholder="e.g. Chaman Border, Torkham Border, Ghulam Khan">
+                            <datalist id="border-options">
+                                <option value="Chaman Border">
+                                <option value="Torkham Border">
+                                <option value="Ghulam Khan">
+                            </datalist>
+                        </div>
+                        <div class="field">
+                            <label for="transport_fare">Fare Amount (PKR)</label>
+                            <input type="number" id="transport_fare" name="transport_fare" min="0" step="0.01" value="{{ old('transport_fare', 0) }}">
+                        </div>
+                        <div class="field">
+                            <label for="transport_other">Other Expense (PKR)</label>
+                            <input type="number" id="transport_other" name="transport_other" min="0" step="0.01" value="{{ old('transport_other', 0) }}">
+                        </div>
+                        <div class="field col-2">
+                            <label for="transport_notes">Transport Notes</label>
+                            <input type="text" id="transport_notes" name="transport_notes" value="{{ old('transport_notes') }}" placeholder="Optional...">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stage-panel" data-stage="5" style="display:none;">
+                    <p style="margin-bottom:12px;color:#6b7280;font-size:0.9rem;">Port entry details (optional — agar abhi entry nahi karni to skip kar sakte hain):</p>
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="port_entry_type">Entry Type</label>
+                            <select id="port_entry_type" name="port_entry_type">
+                                <option value="gate_in" @selected(old('port_entry_type') === 'gate_in')>Gate In</option>
+                                <option value="gate_out" @selected(old('port_entry_type') === 'gate_out')>Gate Out</option>
+                                <option value="loading" @selected(old('port_entry_type') === 'loading')>Loading</option>
+                                <option value="unloading" @selected(old('port_entry_type') === 'unloading')>Unloading</option>
+                                <option value="inspection" @selected(old('port_entry_type') === 'inspection')>Inspection</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="port_container_no">Container No</label>
+                            <input type="text" id="port_container_no" name="port_container_no" value="{{ old('port_container_no') }}" placeholder="e.g. MSKU1234567">
+                        </div>
+                        <div class="field">
+                            <label for="port_shipping_line_id">Shipping Line</label>
+                            <select id="port_shipping_line_id" name="port_shipping_line_id">
+                                <option value="">-- Select Shipping Line --</option>
+                                @foreach($shippingLines as $sl)
+                                    <option value="{{ $sl->id }}" @selected(old('port_shipping_line_id') == $sl->id)>{{ $sl->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="port_name">Port Name</label>
+                            <input type="text" id="port_name" name="port_name" value="{{ old('port_name') }}" placeholder="e.g. KICT / QICT / SAPT">
+                        </div>
+                        <div class="field">
+                            <label for="port_date">Entry Date</label>
+                            <input type="date" id="port_date" name="port_date" value="{{ old('port_date', now()->toDateString()) }}">
+                        </div>
+                        <div class="field">
+                            <label for="port_charges">Port Charges (PKR)</label>
+                            <input type="number" id="port_charges" name="port_charges" min="0" step="0.01" value="{{ old('port_charges', 0) }}">
+                        </div>
+                        <div class="field col-2">
+                            <label for="port_description">Port Description</label>
+                            <input type="text" id="port_description" name="port_description" value="{{ old('port_description') }}" placeholder="Optional...">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stage-panel" data-stage="3" style="display:none;">
+                    @php $existingDeposit = $order->exists ? $order->deposits->first() : null; @endphp
+                    <p style="margin-bottom:12px;color:#6b7280;font-size:0.9rem;">Shipline DO, Payment &amp; Security Deposit details:</p>
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="do_status">DO Status</label>
+                            <select id="do_status" name="do_status">
+                                <option value="pending" @selected(old('do_status', $order->do_status ?? 'pending') === 'pending')>Pending (Reh Gaya)</option>
+                                <option value="received" @selected(old('do_status', $order->do_status) === 'received')>Received (Mil Gaya)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="do_payment_amount">DO Payment Amount (PKR)</label>
+                            <input type="number" id="do_payment_amount" name="do_payment_amount" min="0" step="0.01" value="{{ old('do_payment_amount', $order->do_payment_amount) }}" placeholder="e.g. 25000">
+                        </div>
+                        <div class="field">
+                            <label for="shipline_shipping_line_id">Shipping Line</label>
+                            <select id="shipline_shipping_line_id" name="shipline_shipping_line_id">
+                                <option value="">-- Select Shipping Line --</option>
+                                @foreach($shippingLines as $sl)
+                                    <option value="{{ $sl->id }}" @selected(old('shipline_shipping_line_id', $existingDeposit?->shipping_line_id) == $sl->id)>{{ $sl->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="shipline_container_no">Container No</label>
+                            <input type="text" id="shipline_container_no" name="shipline_container_no" value="{{ old('shipline_container_no', $order->container_no) }}" placeholder="e.g. MSKU1234567">
+                        </div>
+                        <div class="field">
+                            <label for="shipline_paid_by">Paid By (Source)</label>
+                            <select id="shipline_paid_by" name="shipline_paid_by">
+                                <option value="office" @selected(old('shipline_paid_by', $existingDeposit?->paid_by ?? 'office') === 'office')>Office</option>
+                                <option value="investor" @selected(old('shipline_paid_by', $existingDeposit?->paid_by) === 'investor')>Investor</option>
+                            </select>
+                        </div>
+                        <div class="field shipline-investor-only" style="display:none;">
+                            <label for="shipline_investor_id">Select Investor</label>
+                            <select id="shipline_investor_id" name="shipline_investor_id">
+                                <option value="">-- Select Investor --</option>
+                                @foreach($investors as $inv)
+                                    <option value="{{ $inv->id }}" @selected(old('shipline_investor_id', $existingDeposit?->investor_id) == $inv->id)>{{ $inv->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="field shipline-investor-only" style="display:none;">
+                            <label for="shipline_investor_commission_pct">Investor Commission (%)</label>
+                            <input type="number" id="shipline_investor_commission_pct" name="shipline_investor_commission_pct" min="0" max="100" step="0.01" value="{{ old('shipline_investor_commission_pct', $existingDeposit?->investor_commission_pct ?? 0) }}" placeholder="e.g. 2.5">
+                        </div>
+                        <div class="field shipline-investor-only" style="display:none;">
+                            <label for="shipline_investor_commission_pkr">Investor Commission (PKR)</label>
+                            <input type="number" id="shipline_investor_commission_pkr" min="0" step="0.01" value="{{ $existingDeposit?->investor_commission_amount ?? 0 }}" placeholder="e.g. 2500">
+                        </div>
+                        <div class="field">
+                            <label for="shipline_deposit_amount">Deposit Amount (PKR)</label>
+                            <input type="number" id="shipline_deposit_amount" name="shipline_deposit_amount" min="0" step="0.01" value="{{ old('shipline_deposit_amount', $existingDeposit?->deposit_amount ?? 0) }}">
+                        </div>
+                        <div class="field">
+                            <label for="shipline_deposit_date">Deposit Date</label>
+                            <input type="date" id="shipline_deposit_date" name="shipline_deposit_date" value="{{ old('shipline_deposit_date', $existingDeposit?->deposit_date ? \Illuminate\Support\Carbon::parse($existingDeposit->deposit_date)->toDateString() : now()->toDateString()) }}">
+                        </div>
+                        <div class="field col-2">
+                            <label for="shipline_remarks">Remarks</label>
+                            <input type="text" id="shipline_remarks" name="shipline_remarks" value="{{ old('shipline_remarks') }}" placeholder="Optional...">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-actions" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <div style="display:flex;gap:8px;">
+                        <a href="{{ $order->exists ? route('job-orders.show', $order) : route('job-orders.index') }}" class="btn btn-outline">Cancel</a>
+                        <button type="button" id="prev-stage" class="btn btn-outline" style="display:none;">Previous</button>
+                    </div>
+                    <div style="display:flex;gap:8px;">
+                        <button type="button" id="next-stage" class="btn btn-dark">Next</button>
+                        <button type="submit" class="btn btn-primary">{{ $order->exists ? 'Update Job Order' : 'Save Job Order' }}</button>
+                    </div>
                 </div>
             </form>
+
+            <script>
+                (function () {
+                    let current = 1;
+                    const total = 5;
+                    const tabs = document.querySelectorAll('.stage-tab');
+                    const panels = document.querySelectorAll('.stage-panel');
+                    const prevBtn = document.getElementById('prev-stage');
+                    const nextBtn = document.getElementById('next-stage');
+
+                    function showStage(n) {
+                        current = n;
+                        panels.forEach(p => {
+                            p.style.display = Number(p.dataset.stage) === n ? 'block' : 'none';
+                        });
+                        tabs.forEach(t => {
+                            const active = Number(t.dataset.target) === n;
+                            t.classList.toggle('btn-primary', active);
+                            t.classList.toggle('btn-outline', !active);
+                        });
+                        prevBtn.style.display = n > 1 ? 'inline-flex' : 'none';
+                        nextBtn.style.display = n < total ? 'inline-flex' : 'none';
+                    }
+
+                    tabs.forEach(t => t.addEventListener('click', () => showStage(Number(t.dataset.target))));
+                    prevBtn.addEventListener('click', () => { if (current > 1) showStage(current - 1); });
+                    nextBtn.addEventListener('click', () => { if (current < total) showStage(current + 1); });
+
+                    const blInput = document.getElementById('bl_no');
+                    const blBadge = document.getElementById('wizard-bl-no');
+                    if (blInput && blBadge) {
+                        blInput.addEventListener('input', () => {
+                            blBadge.textContent = blInput.value.trim() || '-';
+                        });
+                    }
+                    const containerInput = document.getElementById('container_no');
+                    const shiplineContainer = document.getElementById('shipline_container_no');
+                    const portContainer = document.getElementById('port_container_no');
+                    if (containerInput) {
+                        containerInput.addEventListener('input', () => {
+                            if (shiplineContainer) shiplineContainer.value = containerInput.value;
+                            if (portContainer) portContainer.value = containerInput.value;
+                        });
+                    }
+
+                    const shipPaidBy = document.getElementById('shipline_paid_by');
+                    const shipInvFields = document.querySelectorAll('.shipline-investor-only');
+                    const shipDepAmt = document.getElementById('shipline_deposit_amount');
+                    const shipPct = document.getElementById('shipline_investor_commission_pct');
+                    const shipPkr = document.getElementById('shipline_investor_commission_pkr');
+
+                    function toggleShipInvestor() {
+                        if (!shipPaidBy) return;
+                        const isInv = shipPaidBy.value === 'investor';
+                        shipInvFields.forEach(el => el.style.display = isInv ? 'block' : 'none');
+                    }
+
+                    function syncFromPct() {
+                        const amt = parseFloat(shipDepAmt?.value || 0);
+                        const pct = parseFloat(shipPct?.value || 0);
+                        if (shipPkr) shipPkr.value = (Math.round(amt * pct) / 100).toFixed(2);
+                    }
+
+                    function syncFromPkr() {
+                        const amt = parseFloat(shipDepAmt?.value || 0);
+                        const pkr = parseFloat(shipPkr?.value || 0);
+                        if (shipPct && amt > 0) shipPct.value = ((pkr / amt) * 100).toFixed(2);
+                    }
+
+                    if (shipPaidBy) {
+                        shipPaidBy.addEventListener('change', toggleShipInvestor);
+                        shipDepAmt?.addEventListener('input', syncFromPct);
+                        shipPct?.addEventListener('input', syncFromPct);
+                        shipPkr?.addEventListener('input', syncFromPkr);
+                        toggleShipInvestor();
+                        syncFromPct();
+                    }
+
+                    const savedTr = document.getElementById('saved_transport_select');
+                    if (savedTr) {
+                        savedTr.addEventListener('change', () => {
+                            const opt = savedTr.options[savedTr.selectedIndex];
+                            if (!opt || !opt.value) return;
+                            const tName = document.getElementById('transport_name');
+                            const tPhone = document.getElementById('transport_phone');
+                            const tAddr = document.getElementById('transport_address');
+                            if (tName) tName.value = opt.dataset.name || '';
+                            if (tPhone) tPhone.value = opt.dataset.phone || '';
+                            if (tAddr) tAddr.value = opt.dataset.address || '';
+                        });
+                    }
+                })();
+            </script>
         </div>
     </div>
 @endsection

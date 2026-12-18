@@ -53,16 +53,19 @@ Route::middleware('auth')->group(function () {
 
     // Deposits
     Route::get('/deposits', [DepositController::class, 'index'])->name('deposits.index');
+    Route::get('/empty-returns', [DepositController::class, 'emptyReturns'])->name('empty-returns.index');
     Route::get('/deposits/{deposit}', [DepositController::class, 'show'])->name('deposits.show');
     Route::get('/deposits/{deposit}/print', [DepositController::class, 'print'])->name('deposits.print');
     Route::get('/shipping-lines', [ShippingLineController::class, 'index'])->name('shipping-lines.index');
 
     // Transport
     Route::get('/transport', [TransportController::class, 'index'])->name('transport.index');
+    Route::get('/transport/{transport}/print', [TransportController::class, 'print'])->name('transport.print');
     Route::get('/vehicles', [VehicleController::class, 'index'])->name('vehicles.index');
 
     // Port
     Route::get('/port', [PortController::class, 'index'])->name('port.index');
+    Route::get('/port/{port}/print', [PortController::class, 'print'])->name('port.print');
 
     // Investors
     Route::get('/investors', [InvestorController::class, 'index'])->name('investors.index');
@@ -96,6 +99,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/deposits', [DepositController::class, 'store'])->name('deposits.store');
         Route::get('/deposits/{deposit}/edit', [DepositController::class, 'edit'])->name('deposits.edit');
         Route::put('/deposits/{deposit}', [DepositController::class, 'update'])->name('deposits.update');
+        Route::post('/deposits/{deposit}/apply-refund', [DepositController::class, 'applyRefund'])->name('deposits.apply-refund');
         Route::post('/deposits/{deposit}/refund', [DepositController::class, 'refund'])->name('deposits.refund');
         Route::delete('/deposits/{deposit}', [DepositController::class, 'destroy'])->name('deposits.destroy');
 

@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Transport extends Model
 {
     protected $fillable = [
-        'trip_no', 'vehicle_id', 'job_order_id', 'driver_name', 'driver_phone',
+        'trip_no', 'transport_name', 'transport_phone', 'transport_address',
+        'vehicle_id', 'job_order_id', 'driver_name', 'driver_phone',
         'from_location', 'to_location', 'trip_date', 'fare_amount', 'diesel_amount',
         'other_expense', 'status', 'notes', 'created_by',
     ];

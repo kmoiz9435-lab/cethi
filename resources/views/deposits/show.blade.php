@@ -79,6 +79,25 @@
                         <div class="dd">{{ $deposit->empty_return_date ? fmt_date($deposit->empty_return_date) : '-' }}</div>
                     </div>
                     <div class="dl-item">
+                        <div class="dt">Free Days / Detention Rate</div>
+                        <div class="dd">{{ $deposit->free_days ?? 0 }} days @ {{ pkr($deposit->detention_rate_per_day ?? 0) }}/day</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">Detention</div>
+                        <div class="dd">{{ $deposit->detention_days ?? 0 }} days ({{ pkr($deposit->detention_amount ?? 0) }})</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">Paid By (Source)</div>
+                        <div class="dd">
+                            @if(($deposit->paid_by ?? 'office') === 'investor' && $deposit->investor)
+                                <span style="color:#0f766e;font-weight:700;">Investor: {{ $deposit->investor->name }}</span>
+                                ({{ $deposit->investor_commission_pct ?? 0 }}% / {{ pkr($deposit->investor_commission_amount ?? 0) }})
+                            @else
+                                <span style="font-weight:700;">Office</span>
+                            @endif
+                        </div>
+                    </div>
+                    <div class="dl-item">
                         <div class="dt">Refund Date</div>
                         <div class="dd">{{ $deposit->refund_date ? fmt_date($deposit->refund_date) : '-' }}</div>
                     </div>
@@ -100,6 +119,42 @@
             </div>
         </div>
 
+        <div class="card" style="margin-bottom:16px">
+            <div class="card-head">
+                <div class="card-title">Shipline Refund Application</div>
+            </div>
+            <div class="card-body">
+                @if($deposit->application_sent_at)
+                    <div class="alert alert-success" style="margin:0">
+                        <span>
+                            <b>Application Sent:</b> {{ \Illuminate\Support\Carbon::parse($deposit->application_sent_at)->format('d M Y, h:i A') }}
+                            @if($deposit->shippingLine->email ?? null) ({{ $deposit->shippingLine->email }}) @endif
+                            @if($deposit->application_note) — <i>{{ $deposit->application_note }}</i> @endif
+                        </span>
+                    </div>
+                @elseif(in_array(auth()->user()->role, ['admin', 'accountant']))
+                    <form method="POST" action="{{ route('deposits.apply-refund', $deposit) }}">
+                        @csrf
+                        <div class="form-grid">
+                            <div class="field">
+                                <label for="app_empty_return_date">Empty Container Return Date <span class="req">*</span></label>
+                                <input type="date" id="app_empty_return_date" name="empty_return_date" required value="{{ old('empty_return_date', $deposit->empty_return_date ? \Illuminate\Support\Carbon::parse($deposit->empty_return_date)->toDateString() : now()->toDateString()) }}">
+                            </div>
+                            <div class="field">
+                                <label for="application_note">Application Note (optional)</label>
+                                <input type="text" id="application_note" name="application_note" value="{{ old('application_note') }}" placeholder="e.g. Container returned, please process refund">
+                            </div>
+                        </div>
+                        <div class="form-actions" style="margin-top:12px">
+                            <button type="submit" class="btn btn-dark">Send Refund Application to Shipline</button>
+                        </div>
+                    </form>
+                @else
+                    <p style="color:#6b7280;margin:0">Application abhi shipline ko nahi bheji gayi.</p>
+                @endif
+            </div>
+        </div>
+
         <div class="card">
             <div class="card-head">
                 <div class="card-title">@include('partials.icon', ['name' => 'wallet-in']) Empty Return / Refund</div>
@@ -118,13 +173,20 @@
                                 <input type="date" id="refund_date" name="refund_date" value="{{ old('refund_date', $deposit->refund_date ? \Illuminate\Support\Carbon::parse($deposit->refund_date)->toDateString() : '') }}">
                             </div>
                             <div class="field">
-                                <label for="refund_amount">Refund Amount Received (PKR) <span class="req">*</span></label>
-                                <input type="number" id="refund_amount" name="refund_amount" min="0" max="{{ (float) $deposit->deposit_amount }}" step="0.01" required value="{{ old('refund_amount', $deposit->refund_amount) }}">
-                                <div class="hint">Poora refund mila to deposit amount likhein; kuch kata to kam likhein.</div>
+                                <label for="deduction_amount_input">Deduction Amount (PKR)</label>
+                                <input type="number" id="deduction_amount_input" min="0" max="{{ (float) $deposit->deposit_amount }}" step="0.01" value="{{ max(0, (float) $deposit->deposit_amount - (float) ($deposit->refund_amount ?? $deposit->deposit_amount)) }}" placeholder="e.g. 20000">
+                                <div class="hint">Jitna deduction kat raha hai wo likhein (e.g. 20,000) — Refund khud calculate ho jayega.</div>
                             </div>
                             <div class="field">
-                                <label>Difference / Deduction</label>
-                                <div style="padding:9px 12px; background:#f7f9fd; border:1px solid #d9e0ec; border-radius:10px; font-weight:800" id="diff_preview">PKR 0</div>
+                                <label for="refund_amount">Refund Amount Received (PKR) <span class="req">*</span></label>
+                                <input type="number" id="refund_amount" name="refund_amount" min="0" max="{{ (float) $deposit->deposit_amount }}" step="0.01" required value="{{ old('refund_amount', $deposit->refund_amount) }}">
+                            </div>
+                            <div class="field">
+                                <label for="refund_collected_by">Refund Collected By</label>
+                                <select id="refund_collected_by" name="refund_collected_by">
+                                    <option value="office" @selected(old('refund_collected_by', $deposit->refund_collected_by ?? 'office') === 'office')>Collection from Office</option>
+                                    <option value="self_investor" @selected(old('refund_collected_by', $deposit->refund_collected_by) === 'self_investor')>Self Investor (No Ledger Entry)</option>
+                                </select>
                             </div>
                             <div class="field col-2">
                                 <label for="deduction_reason">Deduction Reason (agar kuch kata)</label>
@@ -136,6 +198,23 @@
                         </div>
                         <input type="hidden" id="deposit_amount_view" data-amount="{{ (float) $deposit->deposit_amount }}">
                     </form>
+                    <script>
+                        (function () {
+                            const total = parseFloat(document.getElementById('deposit_amount_view')?.dataset.amount || 0);
+                            const dedInput = document.getElementById('deduction_amount_input');
+                            const refInput = document.getElementById('refund_amount');
+                            if (!dedInput || !refInput) return;
+
+                            dedInput.addEventListener('input', () => {
+                                const ded = Math.min(total, Math.max(0, parseFloat(dedInput.value || 0)));
+                                refInput.value = (total - ded).toFixed(2);
+                            });
+                            refInput.addEventListener('input', () => {
+                                const ref = Math.min(total, Math.max(0, parseFloat(refInput.value || 0)));
+                                dedInput.value = (total - ref).toFixed(2);
+                            });
+                        })();
+                    </script>
                 @else
                     <div class="dl" style="grid-template-columns:1fr">
                         <div class="dl-item"><div class="dt">Empty Return Date</div><div class="dd">{{ $deposit->empty_return_date ? fmt_date($deposit->empty_return_date) : '-' }}</div></div>

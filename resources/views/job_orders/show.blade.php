@@ -21,6 +21,32 @@
         </div>
     </div>
 
+    <div class="card" style="margin-bottom:16px;">
+        <div class="card-body" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;">
+            <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;">
+                <div>
+                    <span style="font-size:0.78rem;color:#64748b;display:block;">GD Clearance</span>
+                    <b>{{ ucfirst($order->gd_status ?? 'pending') }}</b>
+                </div>
+                <div>
+                    <span style="font-size:0.78rem;color:#64748b;display:block;">Release Order</span>
+                    <b>{{ ucfirst($order->release_order_status ?? 'pending') }}</b>
+                </div>
+                <div>
+                    <span style="font-size:0.78rem;color:#64748b;display:block;">DO Status (Must)</span>
+                    @if(($order->do_status ?? 'pending') === 'received')
+                        <span style="color:#059669;font-weight:700;">&#10003; DO Received</span>
+                    @else
+                        <span style="color:#dc2626;font-weight:700;">&#9888; DO Pending (Clear Nahi Hua)</span>
+                    @endif
+                </div>
+            </div>
+            @if(($order->do_status ?? 'pending') !== 'received')
+                <a href="{{ route('job-orders.edit', $order) }}" class="btn btn-dark btn-sm">Update DO / Clearance</a>
+            @endif
+        </div>
+    </div>
+
     <div class="two-col">
         <div class="card">
             <div class="card-head">

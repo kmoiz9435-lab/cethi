@@ -67,6 +67,35 @@
                         <label for="deposit_date">Deposit Date <span class="req">*</span></label>
                         <input type="date" id="deposit_date" name="deposit_date" value="{{ old('deposit_date', $deposit->deposit_date ? \Illuminate\Support\Carbon::parse($deposit->deposit_date)->toDateString() : now()->toDateString()) }}" required>
                     </div>
+                    <div class="field">
+                        <label for="paid_by">Paid By (Source)</label>
+                        <select id="paid_by" name="paid_by">
+                            <option value="office" @selected(old('paid_by', $deposit->paid_by ?? 'office') === 'office')>Office</option>
+                            <option value="investor" @selected(old('paid_by', $deposit->paid_by) === 'investor')>Investor</option>
+                        </select>
+                    </div>
+                    <div class="field investor-only" style="display:none;">
+                        <label for="investor_id">Select Investor</label>
+                        <select id="investor_id" name="investor_id">
+                            <option value="">-- Select Investor --</option>
+                            @foreach($investors as $inv)
+                                <option value="{{ $inv->id }}" @selected(old('investor_id', $deposit->investor_id) == $inv->id)>{{ $inv->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="field investor-only" style="display:none;">
+                        <label for="investor_commission_pct">Investor Commission (%)</label>
+                        <input type="number" id="investor_commission_pct" name="investor_commission_pct" min="0" max="100" step="0.01" value="{{ old('investor_commission_pct', $deposit->investor_commission_pct ?? 0) }}" placeholder="e.g. 2.5">
+                        <small id="comm_preview" style="color:#0f766e;font-weight:600;"></small>
+                    </div>
+                    <div class="field">
+                        <label for="free_days">Free Days</label>
+                        <input type="number" id="free_days" name="free_days" min="0" value="{{ old('free_days', $deposit->free_days ?? 0) }}" placeholder="e.g. 7">
+                    </div>
+                    <div class="field">
+                        <label for="detention_rate_per_day">Detention Rate / Day (PKR)</label>
+                        <input type="number" id="detention_rate_per_day" name="detention_rate_per_day" min="0" step="0.01" value="{{ old('detention_rate_per_day', $deposit->detention_rate_per_day ?? 0) }}" placeholder="e.g. 5000">
+                    </div>
                     <div class="field col-2">
                         <label for="remarks">Remarks (optional)</label>
                         <textarea id="remarks" name="remarks" placeholder="Jaise: booking no, cheque no, ya koi baat...">{{ old('remarks', $deposit->remarks) }}</textarea>
@@ -77,6 +106,33 @@
                     <button type="submit" class="btn btn-primary">{{ $deposit->exists ? 'Update Deposit' : 'Save Deposit (Pending)' }}</button>
                 </div>
             </form>
+            <script>
+                (function () {
+                    const paidBy = document.getElementById('paid_by');
+                    const invFields = document.querySelectorAll('.investor-only');
+                    const depInput = document.getElementById('deposit_amount');
+                    const pctInput = document.getElementById('investor_commission_pct');
+                    const preview = document.getElementById('comm_preview');
+
+                    function toggleInvestor() {
+                        const isInv = paidBy.value === 'investor';
+                        invFields.forEach(el => el.style.display = isInv ? 'block' : 'none');
+                    }
+
+                    function updatePreview() {
+                        const amt = parseFloat(depInput?.value || 0);
+                        const pct = parseFloat(pctInput?.value || 0);
+                        const comm = Math.round(amt * pct) / 100;
+                        preview.textContent = pct > 0 ? 'Commission: PKR ' + comm.toLocaleString() : '';
+                    }
+
+                    paidBy.addEventListener('change', toggleInvestor);
+                    depInput?.addEventListener('input', updatePreview);
+                    pctInput?.addEventListener('input', updatePreview);
+                    toggleInvestor();
+                    updatePreview();
+                })();
+            </script>
         </div>
     </div>
 

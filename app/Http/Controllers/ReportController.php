@@ -21,11 +21,23 @@ class ReportController extends Controller
         }
 
         $data = [];
+        $q = trim((string) $request->query('q', ''));
         $from = $request->query('from');
         $to = $request->query('to');
 
         if ($tab === 'deposits') {
-            $deposits = SecurityDeposit::with(['shippingLine', 'jobOrder.customer'])->orderByDesc('deposit_date')->get();
+            $depQuery = SecurityDeposit::with(['shippingLine', 'jobOrder.customer', 'investor'])->orderByDesc('deposit_date');
+            if ($from) $depQuery->whereDate('deposit_date', '>=', $from);
+            if ($to) $depQuery->whereDate('deposit_date', '<=', $to);
+            if ($q !== '') {
+                $depQuery->where(function ($w) use ($q) {
+                    $w->where('deposit_no', 'like', "%{$q}%")
+                        ->orWhere('container_no', 'like', "%{$q}%")
+                        ->orWhereHas('shippingLine', fn ($s) => $s->where('name', 'like', "%{$q}%"))
+                        ->orWhereHas('jobOrder.customer', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+                });
+            }
+            $deposits = $depQuery->get();
             $byLine = $deposits->groupBy(fn ($d) => $d->shippingLine->name ?? 'Unknown')->map(function ($group, $name) {
                 return [
                     'name' => $name,

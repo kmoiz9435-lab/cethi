@@ -25,6 +25,12 @@ class PortController extends Controller
         if ($request->filled('type')) {
             $query->where('entry_type', $request->type);
         }
+        if ($request->filled('from_date')) {
+            $query->whereDate('entry_date', '>=', $request->from_date);
+        }
+        if ($request->filled('to_date')) {
+            $query->whereDate('entry_date', '<=', $request->to_date);
+        }
 
         $entries = $query->orderByDesc('entry_date')->orderByDesc('id')->paginate(10)->withQueryString();
         $totalEntries = PortEntry::count();
@@ -73,6 +79,12 @@ class PortController extends Controller
         log_activity('port', "Port Entry {$no} deleted");
 
         return redirect()->route('port.index')->with('success', "Port Entry {$no} delete ho gayi.");
+    }
+
+    public function print(PortEntry $port)
+    {
+        $port->load(['shippingLine', 'jobOrder.customer']);
+        return view('port.print', ['entry' => $port]);
     }
 
     private function formData(PortEntry $port): array

@@ -26,6 +26,12 @@ class TransportController extends Controller
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
+        if ($request->filled('from_date')) {
+            $query->whereDate('trip_date', '>=', $request->from_date);
+        }
+        if ($request->filled('to_date')) {
+            $query->whereDate('trip_date', '<=', $request->to_date);
+        }
 
         $transports = $query->orderByDesc('trip_date')->orderByDesc('id')->paginate(10)->withQueryString();
 
@@ -83,6 +89,12 @@ class TransportController extends Controller
         return redirect()->route('transport.index')->with('success', "Trip {$no} delete ho gaya.");
     }
 
+    public function print(Transport $transport)
+    {
+        $transport->load(['vehicle', 'jobOrder.customer']);
+        return view('transport.print', ['transport' => $transport]);
+    }
+
     private function formData(Transport $transport): array
     {
         return [
@@ -96,19 +108,25 @@ class TransportController extends Controller
     private function validated(Request $request): array
     {
         $data = $request->validate([
+            'transport_name' => ['required', 'string', 'max:150'],
+            'transport_phone' => ['nullable', 'string', 'max:50'],
+            'transport_address' => ['nullable', 'string', 'max:255'],
             'vehicle_id' => ['nullable', 'exists:vehicles,id'],
             'job_order_id' => ['nullable', 'exists:job_orders,id'],
             'driver_name' => ['nullable', 'string', 'max:150'],
             'driver_phone' => ['nullable', 'string', 'max:50'],
             'from_location' => ['nullable', 'string', 'max:150'],
             'to_location' => ['nullable', 'string', 'max:150'],
-            'trip_date' => ['required', 'date'],
-            'fare_amount' => ['required', 'numeric', 'min:0'],
+            'trip_date' => ['nullable', 'date'],
+            'fare_amount' => ['nullable', 'numeric', 'min:0'],
             'diesel_amount' => ['nullable', 'numeric', 'min:0'],
             'other_expense' => ['nullable', 'numeric', 'min:0'],
-            'status' => ['required', 'in:planned,in_transit,completed,cancelled'],
+            'status' => ['nullable', 'in:planned,in_transit,completed,cancelled'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
+        $data['trip_date'] = $data['trip_date'] ?? now()->toDateString();
+        $data['fare_amount'] = $data['fare_amount'] ?? 0;
+        $data['status'] = $data['status'] ?? 'planned';
         $data['diesel_amount'] = $data['diesel_amount'] ?? 0;
         $data['other_expense'] = $data['other_expense'] ?? 0;
 

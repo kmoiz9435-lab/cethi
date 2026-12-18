@@ -6,92 +6,192 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Dashboard') · {{ setting('company_name', 'Cethi Brother') }}</title>
     <link rel="stylesheet" href="{{ asset('assets/css/app.css') }}?v=4">
+    <style>
+        .app-shell { display: block !important; min-height: 100vh; background: #f3f6f9; padding-left: 0 !important; }
+        .main-wrap, .main { margin-left: 0 !important; padding-left: 0 !important; width: 100% !important; max-width: 100% !important; }
+        .top-header {
+            background: linear-gradient(90deg, #0b5e55 0%, #0f766e 100%);
+            color: #fff;
+            padding: 10px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+        .top-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; }
+        .top-brand h1 { font-size: 1.15rem; font-weight: 700; margin: 0; color: #fff; }
+        .top-brand-sub { font-size: 0.72rem; background: rgba(255,255,255,0.16); padding: 2px 8px; border-radius: 999px; color: #e6fffa; }
+        .top-header-right { display: flex; align-items: center; gap: 12px; }
+        .top-header-right .icon-btn, .top-header-right .user-chip { color: #fff; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.2); border-radius: 999px; }
+        .top-nav {
+            background: #fff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 8px 24px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+            position: relative;
+        }
+        .top-nav-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #334155;
+            text-decoration: none;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s;
+        }
+        .top-nav-link:hover { background: #f1f5f9; color: #0f766e; }
+        .top-nav-link.active { background: #0f766e; color: #fff; }
+        .top-nav-link svg { width: 16px; height: 16px; flex-shrink: 0; }
+        .nav-dropdown { position: relative; }
+        .nav-dropdown-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 16px);
+            left: 0;
+            min-width: 280px;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 12px;
+            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14);
+            z-index: 1000;
+        }
+        .nav-dropdown-menu::before {
+            content: '';
+            position: absolute;
+            top: -18px;
+            left: 0;
+            right: 0;
+            height: 18px;
+        }
+        .nav-dropdown:hover .nav-dropdown-menu,
+        .nav-dropdown.open .nav-dropdown-menu { display: block; }
+        .nav-dropdown-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 7px;
+            font-size: 0.875rem;
+            color: #334155;
+            text-decoration: none;
+        }
+        .nav-dropdown-item:hover { background: #f1f5f9; color: #0f766e; }
+        .nav-dropdown-item.active { background: #ecfdf5; color: #0f766e; font-weight: 600; }
+        .nav-dropdown-item svg { width: 16px; height: 16px; }
+        .topbar { display: none !important; }
+        .content { padding: 20px 24px !important; max-width: 100% !important; width: 100% !important; margin: 0 !important; box-sizing: border-box; }
+    </style>
 </head>
 <body>
 @php
     $user = auth()->user();
     $pendingDeposits = \App\Models\SecurityDeposit::whereIn('status', ['pending', 'partial'])->count();
     $pendingOrders = \App\Models\JobOrder::where('status', 'pending')->count();
-    $notifCount = $pendingDeposits + $pendingOrders;
+    $pendingDo = \App\Models\JobOrder::where('do_status', 'pending')->count();
+    $notifCount = $pendingDeposits + $pendingOrders + $pendingDo;
     $companyName = setting('company_name', 'Cethi Brother');
 @endphp
 
-<div class="sidebar-overlay" id="sidebarOverlay"></div>
-
 <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-        <div class="brand">
-            <span class="brand-mark" aria-hidden="true">
-                <svg viewBox="0 0 150 44" xmlns="http://www.w3.org/2000/svg">
-                    <defs>
-                        <linearGradient id="swooshGrad" x1="0" y1="0" x2="1" y2="0">
-                            <stop offset="0" stop-color="#c98a1a"/>
-                            <stop offset=".35" stop-color="#f6d06a"/>
-                            <stop offset=".62" stop-color="#ffe89c"/>
-                            <stop offset="1" stop-color="#d99a20"/>
-                        </linearGradient>
-                    </defs>
-                    <path d="M10 36C24 16 60 3 100 6c22 1.6 37 9 43 20-9-7-25-10-44-10-35 0-67 9-89 20Z" fill="url(#swooshGrad)"/>
-                    <path d="M14 37c22-12 55-19 88-17" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.2" stroke-linecap="round"/>
-                </svg>
-            </span>
+    <header class="top-header">
+        <a href="{{ route('dashboard') }}" class="top-brand">
             <h1>{{ $companyName }}</h1>
-            <span class="brand-sub">Business Management System</span>
+            <span class="top-brand-sub">Business Management</span>
+        </a>
+        <div class="top-header-right">
+            <a href="{{ route('job-orders.index', ['status' => 'pending']) }}" class="icon-btn" title="Pending Orders: {{ $pendingOrders }} | Pending DO: {{ $pendingDo }} | Pending Deposits: {{ $pendingDeposits }}" style="width:36px;height:36px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;position:relative;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                @if($notifCount > 0)<span style="position:absolute;top:-4px;right:-4px;font-size:0.7rem;font-weight:700;background:#ef4444;color:#fff;min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #0f766e;">{{ $notifCount }}</span>@endif
+            </a>
+            <div class="nav-dropdown">
+                <button type="button" class="user-chip" style="padding:6px 14px;display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:0.875rem;font-weight:600;">
+                    <span>{{ $user->name }} ({{ ucfirst($user->role) }})</span> &#9662;
+                </button>
+                <div class="nav-dropdown-menu" style="left:auto;right:0;min-width:240px;">
+                    <div style="padding:8px 12px 10px;border-bottom:1px solid #e2e8f0;margin-bottom:6px;">
+                        <div style="font-weight:700;color:#0f172a;font-size:0.9rem;">{{ $user->name }}</div>
+                        <div style="font-size:0.78rem;color:#64748b;">{{ $user->email }}</div>
+                    </div>
+                    @if($user->isAdmin())
+                        <a class="nav-dropdown-item {{ request()->routeIs('settings.*') ? 'active' : '' }}" href="{{ route('settings.index') }}">@include('partials.icon', ['name' => 'settings']) System Settings</a>
+                    @endif
+                    <a class="nav-dropdown-item {{ request()->routeIs('password.*') ? 'active' : '' }}" href="{{ route('password.form') }}">@include('partials.icon', ['name' => 'staff']) Profile Settings</a>
+                    <div style="border-top:1px solid #e2e8f0;margin:6px 0;"></div>
+                    <form method="POST" action="{{ route('logout') }}" style="margin:0;">
+                        @csrf
+                        <button type="submit" class="nav-dropdown-item" style="width:100%;border:none;background:transparent;cursor:pointer;color:#dc2626;font-weight:600;">Logout</button>
+                    </form>
+                </div>
+            </div>
         </div>
-        <div class="sidebar-divider"></div>
-        <nav class="nav">
-            <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}">
-                @include('partials.icon', ['name' => 'dashboard']) <span class="nav-label">Dashboard</span>
-                <span class="nav-arrow">@include('partials.icon', ['name' => 'chevron-right'])</span>
+    </header>
+
+    <nav class="top-nav">
+        <a class="top-nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}">@include('partials.icon', ['name' => 'dashboard']) Dashboard</a>
+
+        <div class="nav-dropdown">
+            <button type="button" class="top-nav-link {{ request()->routeIs('job-orders.*', 'transport.*', 'vehicles.*', 'port.*', 'deposits.*', 'shipping-lines.*', 'customers.*') ? 'active' : '' }}">
+                @include('partials.icon', ['name' => 'job']) Management &#9662;
+            </button>
+            <div class="nav-dropdown-menu">
+                <a class="nav-dropdown-item {{ request()->routeIs('job-orders.*') ? 'active' : '' }}" href="{{ route('job-orders.index') }}">@include('partials.icon', ['name' => 'job']) Job Orders</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('transport.*', 'vehicles.*') ? 'active' : '' }}" href="{{ route('transport.index') }}">@include('partials.icon', ['name' => 'transport']) Transport</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('port.*') ? 'active' : '' }}" href="{{ route('port.index') }}">@include('partials.icon', ['name' => 'port']) Port</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('deposits.*') ? 'active' : '' }}" href="{{ route('deposits.index') }}">@include('partials.icon', ['name' => 'deposits']) Shipline / Deposits</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('empty-returns.*') ? 'active' : '' }}" href="{{ route('empty-returns.index') }}">@include('partials.icon', ['name' => 'transport']) Empty Returns</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('shipping-lines.*') ? 'active' : '' }}" href="{{ route('shipping-lines.index') }}">@include('partials.icon', ['name' => 'lines']) Shipping Lines</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('customers.*') ? 'active' : '' }}" href="{{ route('customers.index') }}">@include('partials.icon', ['name' => 'customers']) Customers</a>
+            </div>
+        </div>
+
+        <div class="nav-dropdown">
+            <button type="button" class="top-nav-link {{ request()->routeIs('investors.*', 'expenses.*', 'staff.*') ? 'active' : '' }}">
+                @include('partials.icon', ['name' => 'expenses']) Finance &amp; Staff &#9662;
+            </button>
+            <div class="nav-dropdown-menu">
+                <a class="nav-dropdown-item {{ request()->routeIs('investors.*') ? 'active' : '' }}" href="{{ route('investors.index') }}">@include('partials.icon', ['name' => 'investors']) Investors</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('expenses.*') ? 'active' : '' }}" href="{{ route('expenses.index') }}">@include('partials.icon', ['name' => 'expenses']) Expenses</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('staff.*') ? 'active' : '' }}" href="{{ route('staff.index') }}">@include('partials.icon', ['name' => 'staff']) Staff</a>
+            </div>
+        </div>
+
+        <div class="nav-dropdown">
+            <a class="top-nav-link {{ request()->routeIs('reports') ? 'active' : '' }}" href="{{ route('reports') }}">
+                @include('partials.icon', ['name' => 'reports']) Reports &#9662;
             </a>
-            <a class="nav-link {{ request()->routeIs('job-orders.*') ? 'active' : '' }}" href="{{ route('job-orders.index') }}">
-                @include('partials.icon', ['name' => 'job']) <span class="nav-label">Job Orders</span>
-                <span class="nav-arrow">@include('partials.icon', ['name' => 'chevron-right'])</span>
-            </a>
-            <a class="nav-link {{ request()->routeIs('transport.*', 'vehicles.*') ? 'active' : '' }}" href="{{ route('transport.index') }}">
-                @include('partials.icon', ['name' => 'transport']) <span class="nav-label">Transport</span>
-                <span class="nav-arrow">@include('partials.icon', ['name' => 'chevron-right'])</span>
-            </a>
-            <a class="nav-link {{ request()->routeIs('port.*') ? 'active' : '' }}" href="{{ route('port.index') }}">
-                @include('partials.icon', ['name' => 'port']) <span class="nav-label">Port</span>
-                <span class="nav-arrow">@include('partials.icon', ['name' => 'chevron-right'])</span>
-            </a>
-            <a class="nav-link {{ request()->routeIs('deposits.*') ? 'active' : '' }}" href="{{ route('deposits.index') }}">
-                @include('partials.icon', ['name' => 'deposits']) <span class="nav-label">Deposits</span>
-                <span class="nav-arrow">@include('partials.icon', ['name' => 'chevron-right'])</span>
-            </a>
-            <a class="nav-link {{ request()->routeIs('shipping-lines.*') ? 'active' : '' }}" href="{{ route('shipping-lines.index') }}">
-                @include('partials.icon', ['name' => 'lines']) <span class="nav-label">Shipping Lines</span>
-                <span class="nav-arrow">@include('partials.icon', ['name' => 'chevron-right'])</span>
-            </a>
-            <a class="nav-link {{ request()->routeIs('customers.*') ? 'active' : '' }}" href="{{ route('customers.index') }}">
-                @include('partials.icon', ['name' => 'customers']) <span class="nav-label">Customers</span>
-                <span class="nav-arrow">@include('partials.icon', ['name' => 'chevron-right'])</span>
-            </a>
-            <a class="nav-link {{ request()->routeIs('investors.*') ? 'active' : '' }}" href="{{ route('investors.index') }}">
-                @include('partials.icon', ['name' => 'investors']) <span class="nav-label">Investors</span>
-                <span class="nav-arrow">@include('partials.icon', ['name' => 'chevron-right'])</span>
-            </a>
-            <a class="nav-link {{ request()->routeIs('expenses.*') ? 'active' : '' }}" href="{{ route('expenses.index') }}">
-                @include('partials.icon', ['name' => 'expenses']) <span class="nav-label">Expenses</span>
-                <span class="nav-arrow">@include('partials.icon', ['name' => 'chevron-right'])</span>
-            </a>
-            <a class="nav-link {{ request()->routeIs('staff.*') ? 'active' : '' }}" href="{{ route('staff.index') }}">
-                @include('partials.icon', ['name' => 'staff']) <span class="nav-label">Staff</span>
-                <span class="nav-arrow">@include('partials.icon', ['name' => 'chevron-right'])</span>
-            </a>
-            <a class="nav-link {{ request()->routeIs('reports') ? 'active' : '' }}" href="{{ route('reports') }}">
-                @include('partials.icon', ['name' => 'reports']) <span class="nav-label">Reports</span>
-                <span class="nav-arrow">@include('partials.icon', ['name' => 'chevron-right'])</span>
-            </a>
-            @if($user->isAdmin())
-                <a class="nav-link {{ request()->routeIs('settings.*') ? 'active' : '' }}" href="{{ route('settings.index') }}">
-                    @include('partials.icon', ['name' => 'settings']) <span class="nav-label">Settings</span>
-                    <span class="nav-arrow">@include('partials.icon', ['name' => 'chevron-right'])</span>
-                </a>
-            @endif
-        </nav>
-    </aside>
+            <div class="nav-dropdown-menu">
+                <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab', 'deposits') === 'deposits' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'deposits']) }}">Security Deposits</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'customers' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'customers']) }}">Customer Ledger</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'jobs' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'jobs']) }}">Job Order Profit / Loss</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'expenses' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'expenses']) }}">Expenses</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'staff' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'staff']) }}">Staff Salary</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'investors' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'investors']) }}">Investors</a>
+            </div>
+        </div>
+    </nav>
+
+    <script>
+        document.addEventListener('click', function (e) {
+            const btn = e.target.closest('.nav-dropdown > button');
+            document.querySelectorAll('.nav-dropdown').forEach(d => {
+                if (btn && d.contains(btn)) {
+                    d.classList.toggle('open');
+                } else {
+                    d.classList.remove('open');
+                }
+            });
+        });
+    </script>
 
     <div class="main">
         <header class="topbar">

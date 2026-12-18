@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Investor;
+use App\Models\InvestorTransaction;
 use App\Models\JobOrder;
 use App\Models\SecurityDeposit;
 use App\Models\ShippingLine;
@@ -36,6 +38,25 @@ class DepositController extends Controller
         return view('deposits.index', compact('deposits', 'lines', 'totals'));
     }
 
+    public function emptyReturns(Request $request)
+    {
+        $query = SecurityDeposit::with(['shippingLine', 'jobOrder.customer', 'investor'])
+            ->orderByRaw('empty_return_date IS NULL DESC')
+            ->orderByDesc('deposit_date');
+
+        if ($request->filled('q')) {
+            $q = trim($request->q);
+            $query->where(function ($w) use ($q) {
+                $w->where('deposit_no', 'like', "%{$q}%")
+                    ->orWhere('container_no', 'like', "%{$q}%")
+                    ->orWhereHas('jobOrder', fn ($j) => $j->where('order_no', 'like', "%{$q}%"));
+            });
+        }
+
+        $deposits = $query->paginate(15)->withQueryString();
+        return view('deposits.empty_returns', compact('deposits'));
+    }
+
     public function create(Request $request)
     {
         return view('deposits.form', [
@@ -47,6 +68,7 @@ class DepositController extends Controller
             'lines' => ShippingLine::orderBy('name')->get(),
             'orders' => JobOrder::with('customer')->orderByDesc('id')->get(),
             'sizes' => ['20ft', '40ft', '40HC', 'Other'],
+            'investors' => Investor::orderBy('name')->get(),
         ]);
     }
 
@@ -57,7 +79,28 @@ class DepositController extends Controller
         $data['created_by'] = auth()->id();
         $data['status'] = 'pending';
 
+        $data['paid_by'] = $data['paid_by'] ?? 'office';
+        $pct = (float) ($data['investor_commission_pct'] ?? 0);
+        $data['investor_commission_pct'] = $pct;
+        $data['investor_commission_amount'] = $data['paid_by'] === 'investor'
+            ? round((float) $data['deposit_amount'] * $pct / 100, 2)
+            : 0;
+        if ($data['paid_by'] !== 'investor') {
+            $data['investor_id'] = null;
+        }
+
         $deposit = SecurityDeposit::create($data);
+
+        if ($deposit->paid_by === 'investor' && $deposit->investor_id) {
+            InvestorTransaction::create([
+                'investor_id' => $deposit->investor_id,
+                'type' => 'investment',
+                'amount' => $deposit->deposit_amount,
+                'txn_date' => $deposit->deposit_date,
+                'notes' => "Security Deposit {$deposit->deposit_no} (Commission: {$pct}% / " . pkr($deposit->investor_commission_amount) . ')',
+                'created_by' => auth()->id(),
+            ]);
+        }
         $line = $deposit->shippingLine->name;
         log_activity('deposit', "Security Deposit {$deposit->deposit_no} of " . pkr($deposit->deposit_amount) . " paid to {$line} (Container {$deposit->container_no})");
 
@@ -77,6 +120,7 @@ class DepositController extends Controller
             'lines' => ShippingLine::orderBy('name')->get(),
             'orders' => JobOrder::with('customer')->orderByDesc('id')->get(),
             'sizes' => ['20ft', '40ft', '40HC', 'Other'],
+            'investors' => Investor::orderBy('name')->get(),
         ]);
     }
 
@@ -90,16 +134,63 @@ class DepositController extends Controller
         return redirect()->route('deposits.show', $deposit)->with('success', 'Deposit update ho gaya.');
     }
 
+    public function applyRefund(Request $request, SecurityDeposit $deposit)
+    {
+        $data = $request->validate([
+            'empty_return_date' => ['required', 'date'],
+            'application_note' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $totalDays = \Illuminate\Support\Carbon::parse($deposit->deposit_date)
+            ->diffInDays(\Illuminate\Support\Carbon::parse($data['empty_return_date']), false);
+        $detentionDays = max(0, (int) $totalDays - (int) ($deposit->free_days ?? 0));
+        $detentionAmount = round($detentionDays * (float) ($deposit->detention_rate_per_day ?? 0), 2);
+
+        $deposit->update([
+            'empty_return_date' => $data['empty_return_date'],
+            'detention_days' => $detentionDays,
+            'detention_amount' => $detentionAmount,
+            'application_sent_at' => now(),
+            'application_note' => $data['application_note'] ?? null,
+        ]);
+
+        $lineEmail = $deposit->shippingLine->email ?? null;
+        if ($lineEmail) {
+            $netRefund = max(0, (float) $deposit->deposit_amount - $detentionAmount);
+            $body = "Security Deposit Refund Application\n"
+                . "Deposit No: {$deposit->deposit_no}\n"
+                . "Container No: {$deposit->container_no}\n"
+                . "Empty Return Date: {$data['empty_return_date']}\n"
+                . "Deposit Amount: " . pkr($deposit->deposit_amount) . "\n"
+                . "Detention ({$detentionDays} days): " . pkr($detentionAmount) . "\n"
+                . "Expected Refund: " . pkr($netRefund) . "\n"
+                . ($data['application_note'] ? "Note: {$data['application_note']}\n" : '');
+
+            \Illuminate\Support\Facades\Mail::raw($body, function ($m) use ($lineEmail, $deposit) {
+                $m->to($lineEmail)->subject("Deposit Refund Application - {$deposit->deposit_no} ({$deposit->container_no})");
+            });
+        }
+
+        log_activity('deposit', "Refund application sent to shipline for {$deposit->deposit_no}");
+
+        return redirect()->route('deposits.show', $deposit)->with('success', 'Shipline ko refund application aur notification bhej di gayi.');
+    }
+
     public function refund(Request $request, SecurityDeposit $deposit)
     {
         $data = $request->validate([
             'empty_return_date' => ['required', 'date'],
             'refund_date' => ['nullable', 'date'],
             'refund_amount' => ['required', 'numeric', 'min:0', 'max:' . (float) $deposit->deposit_amount],
+            'refund_collected_by' => ['nullable', 'in:office,self_investor'],
             'deduction_reason' => ['nullable', 'string', 'max:255'],
         ]);
 
         $deposit->fill($data);
+        $totalDays = \Illuminate\Support\Carbon::parse($deposit->deposit_date)
+            ->diffInDays(\Illuminate\Support\Carbon::parse($data['empty_return_date']), false);
+        $deposit->detention_days = max(0, (int) $totalDays - (int) ($deposit->free_days ?? 0));
+        $deposit->detention_amount = round($deposit->detention_days * (float) ($deposit->detention_rate_per_day ?? 0), 2);
         $deposit->refund_amount = round((float) $data['refund_amount'], 2);
         if (! $deposit->refund_date && $deposit->refund_amount > 0) {
             $deposit->refund_date = $data['empty_return_date'];
@@ -114,7 +205,23 @@ class DepositController extends Controller
             $deposit->refund_date = $data['refund_date'] ?? $data['empty_return_date'];
         }
 
+        $deposit->refund_collected_by = $data['refund_collected_by'] ?? 'office';
         $deposit->save();
+
+        if ($deposit->jobOrder) {
+            $deposit->jobOrder->update(['status' => 'completed']);
+        }
+
+        if ($deposit->refund_collected_by === 'office' && $deposit->paid_by === 'investor' && $deposit->investor_id && $deposit->refund_amount > 0) {
+            InvestorTransaction::create([
+                'investor_id' => $deposit->investor_id,
+                'type' => 'withdrawal',
+                'amount' => $deposit->refund_amount,
+                'txn_date' => $deposit->refund_date ?? $data['empty_return_date'],
+                'notes' => "Deposit Refund Collected by Office ({$deposit->deposit_no})",
+                'created_by' => auth()->id(),
+            ]);
+        }
 
         $diff = (float) $deposit->deposit_amount - (float) $deposit->refund_amount;
         $msg = "Deposit {$deposit->deposit_no}: refund " . pkr($deposit->refund_amount) . ' recorded';
@@ -150,6 +257,11 @@ class DepositController extends Controller
             'container_size' => ['nullable', 'string', 'max:20'],
             'deposit_amount' => ['required', 'numeric', 'min:0'],
             'deposit_date' => ['required', 'date'],
+            'paid_by' => ['nullable', 'in:office,investor'],
+            'investor_id' => ['nullable', 'exists:investors,id'],
+            'investor_commission_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'free_days' => ['nullable', 'integer', 'min:0'],
+            'detention_rate_per_day' => ['nullable', 'numeric', 'min:0'],
             'remarks' => ['nullable', 'string', 'max:1000'],
         ]);
     }
@@ -166,6 +278,22 @@ class DepositController extends Controller
         } else {
             $deposit->status = 'deducted';
         }
+        $deposit->refund_collected_by = $data['refund_collected_by'] ?? 'office';
         $deposit->save();
+
+        if ($deposit->jobOrder) {
+            $deposit->jobOrder->update(['status' => 'completed']);
+        }
+
+        if ($deposit->refund_collected_by === 'office' && $deposit->paid_by === 'investor' && $deposit->investor_id && $deposit->refund_amount > 0) {
+            InvestorTransaction::create([
+                'investor_id' => $deposit->investor_id,
+                'type' => 'withdrawal',
+                'amount' => $deposit->refund_amount,
+                'txn_date' => $deposit->refund_date ?? $data['empty_return_date'],
+                'notes' => "Deposit Refund Collected by Office ({$deposit->deposit_no})",
+                'created_by' => auth()->id(),
+            ]);
+        }
     }
 }

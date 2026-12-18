@@ -11,7 +11,7 @@
         <div class="head-actions">
             <a href="{{ route('vehicles.index') }}" class="btn btn-outline">@include('partials.icon', ['name' => 'transport']) Vehicles</a>
             @if(auth()->user()->canEdit())
-                <a href="{{ route('transport.create') }}" class="btn btn-primary">@include('partials.icon', ['name' => 'plus']) New Trip</a>
+                <a href="{{ route('transport.create') }}" class="btn btn-primary">@include('partials.icon', ['name' => 'plus']) Add Transport</a>
             @endif
         </div>
     </div>
@@ -26,7 +26,9 @@
 
     <div class="card">
         <div class="card-head">
-            <form class="filter-bar" style="margin:0; flex:1" method="GET" action="{{ route('transport.index') }}">
+            <form class="filter-bar" style="margin:0; flex:1; flex-wrap:wrap" method="GET" action="{{ route('transport.index') }}">
+                <input type="date" name="from_date" value="{{ request('from_date') }}" title="From Date">
+                <input type="date" name="to_date" value="{{ request('to_date') }}" title="To Date">
                 <div class="field grow">
                     <label>Search</label>
                     <input type="text" name="q" value="{{ request('q') }}" placeholder="Trip no, vehicle, driver, route...">
@@ -90,6 +92,7 @@
                             <td>
                                 <div class="row-actions" style="justify-content:flex-end">
                                     @if(auth()->user()->canEdit())
+                                        <a class="btn btn-outline btn-icon btn-sm" href="{{ route('transport.print', $trip) }}" target="_blank" title="Print Invoice">@include('partials.icon', ['name' => 'print'])</a>
                                         <a class="btn btn-outline btn-icon btn-sm" href="{{ route('transport.edit', $trip) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>
                                         <form class="inline" method="POST" action="{{ route('transport.destroy', $trip) }}" data-confirm="Trip {{ $trip->trip_no }} delete karna hai?">
                                             @csrf @method('DELETE')
