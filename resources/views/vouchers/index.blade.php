@@ -1,0 +1,137 @@
+@extends('layouts.app')
+
+@section('title', 'Vouchers')
+
+@section('content')
+    <div class="page-head">
+        <div>
+            <h2>Payment &amp; Receipt Vouchers</h2>
+            <p>Customer se wasooli (Receipt Voucher) aur kharchon ki adayegi (Payment Voucher) ka record.</p>
+        </div>
+        <div class="head-actions">
+            @if(auth()->user()->canEdit())
+                <a href="{{ route('vouchers.create', ['type' => 'payment']) }}" class="btn btn-dark">@include('partials.icon', ['name' => 'plus']) New Payment Voucher</a>
+                <a href="{{ route('vouchers.create', ['type' => 'receipt']) }}" class="btn btn-primary">@include('partials.icon', ['name' => 'plus']) New Receipt Voucher</a>
+            @endif
+        </div>
+    </div>
+
+    <div class="stat-row">
+        <div class="stat">
+            <div class="label">Total Receipt Vouchers</div>
+            <div class="value v-green">{{ pkr($receiptTotal) }}</div>
+            <div class="sub">{{ $receiptCount }} voucher(s)</div>
+        </div>
+        <div class="stat">
+            <div class="label">Total Payment Vouchers</div>
+            <div class="value v-red">{{ pkr($paymentTotal) }}</div>
+            <div class="sub">{{ $paymentCount }} voucher(s)</div>
+        </div>
+        <div class="stat">
+            <div class="label">Filtered Total</div>
+            <div class="value">{{ pkr($filteredTotal) }}</div>
+            <div class="sub">{{ $vouchers->total() }} record(s) match</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head">
+            <form class="filter-bar" style="margin:0; flex:1" method="GET" action="{{ route('vouchers.index') }}">
+                <div class="field grow">
+                    <label>Search</label>
+                    <input type="text" name="q" value="{{ request('q') }}" placeholder="Voucher no, party, description, reference...">
+                </div>
+                <div class="field">
+                    <label>Type</label>
+                    <select name="type">
+                        <option value="">All Types</option>
+                        <option value="receipt" @selected(request('type') === 'receipt')>Receipt Voucher</option>
+                        <option value="payment" @selected(request('type') === 'payment')>Payment Voucher</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>From</label>
+                    <input type="date" name="from" value="{{ request('from') }}">
+                </div>
+                <div class="field">
+                    <label>To</label>
+                    <input type="date" name="to" value="{{ request('to') }}">
+                </div>
+                <button class="btn btn-dark" type="submit">Filter</button>
+                @if(request()->hasAny(['q', 'type', 'from', 'to']))
+                    <a href="{{ route('vouchers.index') }}" class="btn btn-outline">Reset</a>
+                @endif
+            </form>
+        </div>
+        <div class="card-body p0">
+            <div class="table-wrap">
+                <table class="tbl">
+                    <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Voucher No.</th>
+                        <th>Type</th>
+                        <th>Date</th>
+                        <th>Party</th>
+                        <th>Job Order</th>
+                        <th>Method / Ref</th>
+                        <th>Description</th>
+                        <th class="text-end">Amount</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @forelse($vouchers as $voucher)
+                        <tr>
+                            <td class="muted">{{ $vouchers->firstItem() + $loop->index }}</td>
+                            <td class="strong nowrap">{{ $voucher->voucher_no }}</td>
+                            <td>
+                                @if($voucher->isReceipt())
+                                    <span class="badge" style="background:var(--green-bg);color:var(--green);">Receipt</span>
+                                @else
+                                    <span class="badge" style="background:var(--red-bg);color:var(--red);">Payment</span>
+                                @endif
+                            </td>
+                            <td class="nowrap">{{ fmt_date($voucher->voucher_date) }}</td>
+                            <td>
+                                <span class="strong">{{ $voucher->party }}</span>
+                                <div class="muted small">{{ $voucher->isReceipt() ? 'Received From' : 'Paid To' }}</div>
+                            </td>
+                            <td>
+                                @if($voucher->jobOrder)
+                                    <a class="link" href="{{ route('job-orders.show', $voucher->jobOrder) }}">{{ $voucher->jobOrder->order_no }}</a>
+                                @else
+                                    -
+                                @endif
+                            </td>
+                            <td class="nowrap">
+                                {{ $voucher->payment_method }}
+                                @if($voucher->reference)
+                                    <div class="muted small">{{ $voucher->reference }}</div>
+                                @endif
+                            </td>
+                            <td>{{ \Illuminate\Support\Str::limit($voucher->description ?: '-', 34) }}</td>
+                            <td class="text-end num strong">{{ pkr($voucher->amount) }}</td>
+                            <td>
+                                <div class="row-actions" style="justify-content:flex-end">
+                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('vouchers.print', $voucher) }}" target="_blank" title="Print">@include('partials.icon', ['name' => 'print'])</a>
+                                    @if(auth()->user()->canEdit())
+                                        <a class="btn btn-outline btn-icon btn-sm" href="{{ route('vouchers.edit', $voucher) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>
+                                        <form class="inline" method="POST" action="{{ route('vouchers.destroy', $voucher) }}" data-confirm="Voucher {{ $voucher->voucher_no }} delete karna hai?">
+                                            @csrf @method('DELETE')
+                                            <button class="btn btn-danger btn-icon btn-sm" type="submit" title="Delete">@include('partials.icon', ['name' => 'trash'])</button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="10" class="empty-row">Koi voucher nahi mila.</td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+            {{ $vouchers->links() }}
+        </div>
+    </div>
+@endsection

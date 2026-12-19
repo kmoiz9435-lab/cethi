@@ -15,7 +15,7 @@ class ReportController extends Controller
     public function index(Request $request)
     {
         $tab = $request->query('tab', 'deposits');
-        $allowed = ['deposits', 'customers', 'jobs', 'expenses', 'salary', 'investors'];
+        $allowed = ['deposits', 'customers', 'jobs', 'expenses', 'salary', 'investors', 'clearance', 'transport', 'port'];
         if (! in_array($tab, $allowed, true)) {
             $tab = 'deposits';
         }
@@ -54,16 +54,34 @@ class ReportController extends Controller
         }
 
         if ($tab === 'customers') {
-            $customers = Customer::query()
-                ->withSum(['jobOrders as billed' => fn ($q) => $q->where('status', '!=', 'cancelled')], 'total_amount')
+            $custQuery = Customer::query()
+                ->withSum(['jobOrders as billed' => fn ($jq) => $jq->where('status', '!=', 'cancelled')], 'total_amount')
                 ->withSum('payments as received', 'amount')
-                ->orderBy('name')->get();
+                ->orderBy('name');
+            if ($q !== '') {
+                $custQuery->where(function ($w) use ($q) {
+                    $w->where('name', 'like', "%{$q}%")
+                        ->orWhere('company', 'like', "%{$q}%")
+                        ->orWhere('phone', 'like', "%{$q}%");
+                });
+            }
+            $customers = $custQuery->get();
             $data = compact('customers');
         }
 
         if ($tab === 'jobs') {
-            $orders = JobOrder::with(['customer', 'transports', 'portEntries', 'expenses'])
-                ->orderByDesc('order_date')->orderByDesc('id')->get();
+            $jobQuery = JobOrder::with(['customer', 'transports', 'portEntries', 'expenses'])
+                ->orderByDesc('order_date')->orderByDesc('id');
+            if ($from) $jobQuery->whereDate('order_date', '>=', $from);
+            if ($to) $jobQuery->whereDate('order_date', '<=', $to);
+            if ($q !== '') {
+                $jobQuery->where(function ($w) use ($q) {
+                    $w->where('order_no', 'like', "%{$q}%")
+                        ->orWhere('description', 'like', "%{$q}%")
+                        ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+                });
+            }
+            $orders = $jobQuery->get();
             $data = compact('orders');
         }
 
@@ -88,17 +106,88 @@ class ReportController extends Controller
         }
 
         if ($tab === 'salary') {
-            $staff = Staff::with('payments')->orderBy('name')->get();
+            $stQuery = Staff::with('payments')->orderBy('name');
+            if ($q !== '') {
+                $stQuery->where(function ($w) use ($q) {
+                    $w->where('name', 'like', "%{$q}%")
+                        ->orWhere('designation', 'like', "%{$q}%");
+                });
+            }
+            $staff = $stQuery->get();
             $data = compact('staff');
         }
 
         if ($tab === 'investors') {
-            $investors = Investor::with('transactions')->orderBy('name')->get();
-            $data = compact('investors');
+            $invQuery = Investor::with('transactions')->orderBy('name');
+            if ($q !== '') {
+                $invQuery->where('name', 'like', "%{$q}%");
+            }
+            $investors = $invQuery->get();
+
+            $depInvQuery = SecurityDeposit::with(['investor', 'shippingLine', 'jobOrder'])
+                ->where('paid_by', 'investor')
+                ->whereNotNull('investor_id')
+                ->orderByDesc('deposit_date');
+            if ($from) $depInvQuery->whereDate('deposit_date', '>=', $from);
+            if ($to) $depInvQuery->whereDate('deposit_date', '<=', $to);
+            if ($q !== '') {
+                $depInvQuery->whereHas('investor', fn ($i) => $i->where('name', 'like', "%{$q}%"));
+            }
+            $investorDeposits = $depInvQuery->get();
+
+            $data = compact('investors', 'investorDeposits');
+        }
+
+        if ($tab === 'clearance') {
+            $clQuery = JobOrder::with('customer')->orderByDesc('id');
+            if ($from) $clQuery->whereDate('order_date', '>=', $from);
+            if ($to) $clQuery->whereDate('order_date', '<=', $to);
+            if ($q !== '') {
+                $clQuery->where(function ($w) use ($q) {
+                    $w->where('order_no', 'like', "%{$q}%")
+                        ->orWhere('bl_no', 'like', "%{$q}%")
+                        ->orWhere('container_no', 'like', "%{$q}%")
+                        ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+                });
+            }
+            $clearanceOrders = $clQuery->get();
+            $data = compact('clearanceOrders');
+        }
+
+        if ($tab === 'transport') {
+            $trQuery = \App\Models\Transport::with(['vehicle', 'jobOrder.customer'])->orderByDesc('trip_date');
+            if ($from) $trQuery->whereDate('trip_date', '>=', $from);
+            if ($to) $trQuery->whereDate('trip_date', '<=', $to);
+            if ($q !== '') {
+                $trQuery->where(function ($w) use ($q) {
+                    $w->where('trip_no', 'like', "%{$q}%")
+                        ->orWhere('transport_name', 'like', "%{$q}%")
+                        ->orWhere('from_location', 'like', "%{$q}%")
+                        ->orWhere('to_location', 'like', "%{$q}%");
+                });
+            }
+            $transportRows = $trQuery->get();
+            $data = compact('transportRows');
+        }
+
+        if ($tab === 'port') {
+            $ptQuery = \App\Models\PortEntry::with(['shippingLine', 'jobOrder.customer'])->orderByDesc('entry_date');
+            if ($from) $ptQuery->whereDate('entry_date', '>=', $from);
+            if ($to) $ptQuery->whereDate('entry_date', '<=', $to);
+            if ($q !== '') {
+                $ptQuery->where(function ($w) use ($q) {
+                    $w->where('entry_no', 'like', "%{$q}%")
+                        ->orWhere('container_no', 'like', "%{$q}%")
+                        ->orWhere('port_name', 'like', "%{$q}%");
+                });
+            }
+            $portRows = $ptQuery->get();
+            $data = compact('portRows');
         }
 
         return view('reports.index', array_merge([
             'tab' => $tab,
+            'investorDeposits' => collect(),
             'tabs' => [
                 'deposits' => 'Security Deposits',
                 'customers' => 'Customer Ledger',
@@ -106,6 +195,9 @@ class ReportController extends Controller
                 'expenses' => 'Expenses',
                 'salary' => 'Staff Salary',
                 'investors' => 'Investors',
+                'clearance' => 'DO & Clearance',
+                'transport' => 'Transport',
+                'port' => 'Port Charges',
             ],
         ], $data));
     }

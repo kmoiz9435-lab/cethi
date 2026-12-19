@@ -11,6 +11,7 @@
         <div class="head-actions">
             <a href="{{ route('job-orders.index') }}" class="btn btn-outline">Back</a>
             <a href="{{ route('job-orders.print', $order) }}" target="_blank" class="btn btn-outline">@include('partials.icon', ['name' => 'print']) Print</a>
+            <a href="{{ route('job-orders.bill', $order) }}" class="btn btn-dark">Bill / Expense Sheet</a>
             @if(auth()->user()->canEdit())
                 <a href="{{ route('job-orders.edit', $order) }}" class="btn btn-primary">@include('partials.icon', ['name' => 'edit']) Edit</a>
                 <form class="inline" method="POST" action="{{ route('job-orders.destroy', $order) }}" data-confirm="Job Order {{ $order->order_no }} delete karna hai?">
@@ -22,22 +23,22 @@
     </div>
 
     <div class="card" style="margin-bottom:16px;">
-        <div class="card-body" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;">
-            <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;">
+        <div class="card-body" style="display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between;">
+            <div style="display:flex;flex-wrap:wrap;gap:28px;align-items:center;">
                 <div>
-                    <span style="font-size:0.78rem;color:#64748b;display:block;">GD Clearance</span>
-                    <b>{{ ucfirst($order->gd_status ?? 'pending') }}</b>
+                    <span style="font-size:0.75rem;color:#64748b;display:block;text-transform:uppercase;letter-spacing:0.4px;">GD Clearance</span>
+                    <span style="display:inline-block;margin-top:2px;padding:3px 10px;border-radius:999px;font-size:0.82rem;font-weight:700;background:#f1f5f9;color:#0f172a;">{{ ucfirst($order->gd_status ?? 'pending') }}</span>
                 </div>
                 <div>
-                    <span style="font-size:0.78rem;color:#64748b;display:block;">Release Order</span>
-                    <b>{{ ucfirst($order->release_order_status ?? 'pending') }}</b>
+                    <span style="font-size:0.75rem;color:#64748b;display:block;text-transform:uppercase;letter-spacing:0.4px;">Release Order</span>
+                    <span style="display:inline-block;margin-top:2px;padding:3px 10px;border-radius:999px;font-size:0.82rem;font-weight:700;background:#f1f5f9;color:#0f172a;">{{ ucfirst($order->release_order_status ?? 'pending') }}</span>
                 </div>
                 <div>
-                    <span style="font-size:0.78rem;color:#64748b;display:block;">DO Status (Must)</span>
+                    <span style="font-size:0.75rem;color:#64748b;display:block;text-transform:uppercase;letter-spacing:0.4px;">DO Status (Must)</span>
                     @if(($order->do_status ?? 'pending') === 'received')
-                        <span style="color:#059669;font-weight:700;">&#10003; DO Received</span>
+                        <span style="display:inline-block;margin-top:2px;padding:3px 10px;border-radius:999px;font-size:0.82rem;font-weight:700;background:#dcfce7;color:#166534;">&#10003; DO Received</span>
                     @else
-                        <span style="color:#dc2626;font-weight:700;">&#9888; DO Pending (Clear Nahi Hua)</span>
+                        <span style="display:inline-block;margin-top:2px;padding:3px 10px;border-radius:999px;font-size:0.82rem;font-weight:700;background:#fee2e2;color:#b91c1c;">&#9888; DO Pending (Clear Nahi Hua)</span>
                     @endif
                 </div>
             </div>
@@ -70,36 +71,56 @@
                         <div class="dd"><a class="link" href="{{ route('customers.show', $order->customer_id) }}">{{ $order->customer->name ?? '-' }}</a></div>
                     </div>
                     <div class="dl-item">
-                        <div class="dt">Company</div>
-                        <div class="dd">{{ $order->customer->company ?? '-' }}</div>
+                        <div class="dt">Consignee Name</div>
+                        <div class="dd">{{ $order->consignee_name ?: ($order->customer->company ?? '-') }}</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">Border Agent</div>
+                        <div class="dd">{{ $order->border_agent ?: '-' }}</div>
                     </div>
                     <div class="dl-item full">
                         <div class="dt">Description</div>
                         <div class="dd">{{ $order->description }}</div>
                     </div>
                     <div class="dl-item">
-                        <div class="dt">Size</div>
-                        <div class="dd">{{ $order->size }}</div>
+                        <div class="dt">BL No.</div>
+                        <div class="dd"><b>{{ $order->bl_no ?: '-' }}</b></div>
                     </div>
                     <div class="dl-item">
-                        <div class="dt">Quantity</div>
-                        <div class="dd">{{ $order->qty }} container(s)</div>
+                        <div class="dt">Container No.</div>
+                        <div class="dd"><b>{{ $order->container_no ?: '-' }}</b></div>
                     </div>
                     <div class="dl-item">
-                        <div class="dt">Rate</div>
-                        <div class="dd">{{ pkr($order->rate) }}</div>
+                        <div class="dt">No. of Packages</div>
+                        <div class="dd">{{ $order->no_of_packages ?: '-' }}</div>
                     </div>
                     <div class="dl-item">
-                        <div class="dt">Total Amount</div>
-                        <div class="dd">{{ pkr($order->total_amount) }}</div>
+                        <div class="dt">Document Received Date</div>
+                        <div class="dd">{{ $order->document_received_date ? fmt_date($order->document_received_date) : '-' }}</div>
                     </div>
                     <div class="dl-item">
-                        <div class="dt">Order Date</div>
-                        <div class="dd">{{ fmt_date($order->order_date) }}</div>
+                        <div class="dt">Vessel Name</div>
+                        <div class="dd">{{ $order->vessel_name ?: '-' }}</div>
                     </div>
                     <div class="dl-item">
-                        <div class="dt">Delivery Date</div>
-                        <div class="dd">{{ $order->delivery_date ? fmt_date($order->delivery_date) : '-' }}</div>
+                        <div class="dt">Vessel ETA Date</div>
+                        <div class="dd">{{ $order->vessel_eta ? fmt_date($order->vessel_eta) : '-' }}</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">GD No. / Date</div>
+                        <div class="dd">{{ $order->gd_no ?: '-' }} {{ $order->gd_date ? '(' . fmt_date($order->gd_date) . ')' : '' }}</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">Release Order Date</div>
+                        <div class="dd">{{ $order->release_order_date ? fmt_date($order->release_order_date) : '-' }}</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">DO Payment</div>
+                        <div class="dd">{{ pkr($order->do_payment_amount ?? 0) }}</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">GD Custom Expense</div>
+                        <div class="dd">{{ pkr($order->custom_expense ?? 0) }}</div>
                     </div>
                     <div class="dl-item full">
                         <div class="dt">Notes</div>

@@ -12,6 +12,7 @@
         <div><span>Customer:</span> <b>{{ $order->customer->name ?? '-' }}</b></div>
         <div><span>Order Date:</span> {{ fmt_date($order->order_date) }}</div>
         <div><span>Company:</span> {{ $order->customer->company ?? '-' }}</div>
+        <div><span>Border Agent:</span> {{ $order->border_agent ?: '-' }}</div>
         <div><span>Delivery Date:</span> {{ $order->delivery_date ? fmt_date($order->delivery_date) : '-' }}</div>
         <div><span>Status:</span> {{ status_label($order->status) }}</div>
         <div><span>Phone:</span> {{ $order->customer->phone ?? '-' }}</div>

@@ -133,6 +133,30 @@ class JobOrderController extends Controller
         return view('job_orders.print', ['order' => $jobOrder]);
     }
 
+    public function bill(JobOrder $jobOrder)
+    {
+        $jobOrder->load(['customer', 'deposits.shippingLine', 'transports', 'portEntries']);
+        return view('job_orders.bill', ['order' => $jobOrder]);
+    }
+
+    public function saveBill(Request $request, JobOrder $jobOrder)
+    {
+        $bill = $request->input('bill', []);
+        $receiptTotal = collect($bill['receipt'] ?? [])->sum(fn ($v) => (float) $v);
+        $withoutTotal = collect($bill['without_receipt'] ?? [])->sum(fn ($v) => (float) $v);
+        $grandTotal = round($receiptTotal + $withoutTotal, 2);
+
+        $bill['grand_total'] = $grandTotal;
+        $jobOrder->update([
+            'bill_data' => $bill,
+            'total_amount' => $grandTotal > 0 ? $grandTotal : $jobOrder->total_amount,
+        ]);
+
+        log_activity('job_order', "Bill updated for {$jobOrder->order_no} (" . pkr($grandTotal) . ')');
+
+        return redirect()->route('job-orders.bill', $jobOrder)->with('success', 'Bill save ho gaya. Ab Print Bill par click karke print kar sakte hain.');
+    }
+
     private function saveStages(Request $request, JobOrder $order): void
     {
         if ($request->filled('transport_name') || $request->filled('transport_vehicle_id') || $request->filled('transport_driver_name') || $request->filled('transport_from') || $request->filled('transport_to')) {
@@ -224,6 +248,7 @@ class JobOrderController extends Controller
         return $request->validate([
             'customer_id' => ['required', 'exists:customers,id'],
             'consignee_name' => ['nullable', 'string', 'max:150'],
+            'border_agent' => ['nullable', 'string', 'max:150'],
             'description' => ['required', 'string', 'max:2000'],
             'bl_no' => ['nullable', 'string', 'max:100'],
             'container_no' => ['nullable', 'string', 'max:100'],

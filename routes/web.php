@@ -16,6 +16,7 @@ use App\Http\Controllers\ShippingLineController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\TransportController;
 use App\Http\Controllers\VehicleController;
+use App\Http\Controllers\VoucherController;
 use Illuminate\Support\Facades\Route;
 
 // Guest
@@ -46,6 +47,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/job-orders', [JobOrderController::class, 'index'])->name('job-orders.index');
     Route::get('/job-orders/{jobOrder}', [JobOrderController::class, 'show'])->name('job-orders.show');
     Route::get('/job-orders/{jobOrder}/print', [JobOrderController::class, 'print'])->name('job-orders.print');
+    Route::get('/job-orders/{jobOrder}/bill', [JobOrderController::class, 'bill'])->name('job-orders.bill');
 
     // Customers
     Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
@@ -74,6 +76,10 @@ Route::middleware('auth')->group(function () {
     // Expenses
     Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
 
+    // Vouchers
+    Route::get('/vouchers', [VoucherController::class, 'index'])->name('vouchers.index');
+    Route::get('/vouchers/{voucher}/print', [VoucherController::class, 'print'])->name('vouchers.print');
+
     // Staff
     Route::get('/staff', [StaffController::class, 'index'])->name('staff.index');
     Route::get('/staff/{staff}', [StaffController::class, 'show'])->name('staff.show');
@@ -86,6 +92,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/job-orders', [JobOrderController::class, 'store'])->name('job-orders.store');
         Route::get('/job-orders/{jobOrder}/edit', [JobOrderController::class, 'edit'])->name('job-orders.edit');
         Route::put('/job-orders/{jobOrder}', [JobOrderController::class, 'update'])->name('job-orders.update');
+        Route::post('/job-orders/{jobOrder}/bill', [JobOrderController::class, 'saveBill'])->name('job-orders.bill.save');
         Route::patch('/job-orders/{jobOrder}/status', [JobOrderController::class, 'updateStatus'])->name('job-orders.status');
         Route::delete('/job-orders/{jobOrder}', [JobOrderController::class, 'destroy'])->name('job-orders.destroy');
 
@@ -139,6 +146,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/expenses/{expense}/edit', [ExpenseController::class, 'edit'])->name('expenses.edit');
         Route::put('/expenses/{expense}', [ExpenseController::class, 'update'])->name('expenses.update');
         Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
+
+        Route::get('/vouchers/create', [VoucherController::class, 'create'])->name('vouchers.create');
+        Route::post('/vouchers', [VoucherController::class, 'store'])->name('vouchers.store');
+        Route::get('/vouchers/{voucher}/edit', [VoucherController::class, 'edit'])->name('vouchers.edit');
+        Route::put('/vouchers/{voucher}', [VoucherController::class, 'update'])->name('vouchers.update');
+        Route::delete('/vouchers/{voucher}', [VoucherController::class, 'destroy'])->name('vouchers.destroy');
 
         Route::post('/staff', [StaffController::class, 'store'])->name('staff.store');
         Route::get('/staff/{staff}/edit', [StaffController::class, 'edit'])->name('staff.edit');

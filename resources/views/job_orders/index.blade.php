@@ -87,6 +87,7 @@
                             <td class="nowrap">{{ fmt_date($order->order_date) }}</td>
                             <td>
                                 <div class="row-actions" style="justify-content:flex-end">
+                                    <a class="btn btn-dark btn-sm nowrap" href="{{ route('job-orders.bill', $order) }}" title="Bill / Expense Sheet">@include('partials.icon', ['name' => 'money']) Bill / Expense Sheet</a>
                                     <a class="btn btn-outline btn-icon btn-sm" href="{{ route('job-orders.show', $order) }}" title="View">@include('partials.icon', ['name' => 'eye'])</a>
                                     @if(auth()->user()->canEdit())
                                         <a class="btn btn-outline btn-icon btn-sm" href="{{ route('job-orders.edit', $order) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>
@@ -99,7 +100,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="11" class="empty-row">Koi job order nahi mila.</td></tr>
+                        <tr><td colspan="12" class="empty-row">Koi job order nahi mila.</td></tr>
                     @endforelse
                     </tbody>
                 </table>

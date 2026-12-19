@@ -75,6 +75,12 @@
                     </div>
 
                     <div class="field">
+                        <label for="border_agent">Border Agent (optional)</label>
+                        <input type="text" id="border_agent" name="border_agent" value="{{ old('border_agent', $order->border_agent) }}" placeholder="e.g. Haji Gul - 0300-1234567">
+                        @error('border_agent') <div class="error-text">{{ $message }}</div> @enderror
+                    </div>
+
+                    <div class="field">
                         <label for="bl_no">BL No.</label>
                         <input type="text" id="bl_no" name="bl_no" value="{{ old('bl_no', $order->bl_no) }}" placeholder="e.g. BL-123456">
                         @error('bl_no') <div class="error-text">{{ $message }}</div> @enderror

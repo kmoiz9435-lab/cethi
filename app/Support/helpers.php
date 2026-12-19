@@ -92,6 +92,65 @@ if (! function_exists('next_number')) {
     }
 }
 
+if (! function_exists('amount_in_words')) {
+    function amount_in_words($amount): string
+    {
+        $amount = round((float) $amount, 2);
+        $rupees = (int) floor($amount);
+        $paisa = (int) round(($amount - $rupees) * 100);
+
+        $ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+            'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+        $tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+        $twoDigits = function (int $n) use ($ones, $tens): string {
+            if ($n < 20) {
+                return $ones[$n];
+            }
+            return trim($tens[intdiv($n, 10)] . ' ' . $ones[$n % 10]);
+        };
+        $threeDigits = function (int $n) use ($ones, $twoDigits): string {
+            $parts = [];
+            $hundreds = intdiv($n, 100);
+            $rest = $n % 100;
+            if ($hundreds > 0) {
+                $parts[] = $ones[$hundreds] . ' Hundred';
+            }
+            if ($rest > 0) {
+                $parts[] = $twoDigits($rest);
+            }
+            return implode(' ', $parts);
+        };
+
+        $parts = [];
+        $crore = intdiv($rupees, 10000000);
+        $rupees %= 10000000;
+        $lakh = intdiv($rupees, 100000);
+        $rupees %= 100000;
+        $thousand = intdiv($rupees, 1000);
+        $rest = $rupees % 1000;
+
+        if ($crore > 0) {
+            $parts[] = $threeDigits($crore) . ' Crore';
+        }
+        if ($lakh > 0) {
+            $parts[] = $twoDigits($lakh) . ' Lakh';
+        }
+        if ($thousand > 0) {
+            $parts[] = $twoDigits($thousand) . ' Thousand';
+        }
+        if ($rest > 0) {
+            $parts[] = $threeDigits($rest);
+        }
+
+        $words = ($parts ? implode(' ', $parts) : 'Zero') . ' Rupees';
+        if ($paisa > 0) {
+            $words .= ' and ' . $twoDigits($paisa) . ' Paisa';
+        }
+        return $words . ' Only';
+    }
+}
+
 if (! function_exists('setting')) {
     function setting(string $key, $default = null)
     {
