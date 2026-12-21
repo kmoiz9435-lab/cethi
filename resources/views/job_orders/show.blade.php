@@ -119,7 +119,7 @@
                         <div class="dd">{{ $order->commodity ?: '-' }}</div>
                     </div>
                     <div class="dl-item">
-                        <div class="dt">Assessable Value</div>
+                        <div class="dt">Assessment</div>
                         <div class="dd">{{ pkr($order->assessable_value ?? 0) }}</div>
                     </div>
                     <div class="dl-item">

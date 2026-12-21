@@ -16,7 +16,7 @@ class ReportController extends Controller
     public function index(Request $request)
     {
         $tab = $request->query('tab', 'deposits');
-        $allowed = ['deposits', 'customers', 'jobs', 'expenses', 'salary', 'investors', 'clearance', 'transport', 'port'];
+        $allowed = ['activity', 'sheet', 'loading', 'gate_out', 'custom_expenses', 'deposits', 'customers', 'jobs', 'expenses', 'salary', 'investors', 'clearance', 'insurance', 'transport', 'port'];
         if (! in_array($tab, $allowed, true)) {
             $tab = 'deposits';
         }
@@ -25,6 +25,148 @@ class ReportController extends Controller
         $q = trim((string) $request->query('q', ''));
         $from = $request->query('from');
         $to = $request->query('to');
+
+        if ($tab === 'custom_expenses') {
+            $ceQuery = JobOrder::with('customer')
+                ->where('status', '!=', 'cancelled')
+                ->where(function ($w) {
+                    $w->where('custom_expense', '>', 0)
+                        ->orWhere('custom_expense_ao', '>', 0)
+                        ->orWhere('custom_expense_pa', '>', 0)
+                        ->orWhere('custom_expense_dc', '>', 0)
+                        ->orWhere('custom_expense_other', '>', 0);
+                })
+                ->orderByDesc('id');
+            if ($from) $ceQuery->whereDate('order_date', '>=', $from);
+            if ($to) $ceQuery->whereDate('order_date', '<=', $to);
+            if ($q !== '') {
+                $ceQuery->where(function ($w) use ($q) {
+                    $w->where('order_no', 'like', "%{$q}%")
+                        ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+                });
+            }
+            $customExpenseOrders = $ceQuery->get();
+            $data = compact('customExpenseOrders');
+        }
+
+        if ($tab === 'loading') {
+            $ldQuery = JobOrder::with(['customer', 'transports.vehicle'])
+                ->where('status', '!=', 'cancelled')
+                ->where(function ($w) {
+                    $w->whereNotNull('delivery_date')
+                        ->orWhere('status', 'completed');
+                })
+                ->orderByDesc('id');
+            if ($from) $ldQuery->whereDate('order_date', '>=', $from);
+            if ($to) $ldQuery->whereDate('order_date', '<=', $to);
+            if ($q !== '') {
+                $ldQuery->where(function ($w) use ($q) {
+                    $w->where('order_no', 'like', "%{$q}%")
+                        ->orWhere('container_no', 'like', "%{$q}%")
+                        ->orWhere('marka', 'like', "%{$q}%")
+                        ->orWhere('border_agent', 'like', "%{$q}%")
+                        ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+                });
+            }
+            $loadingOrders = $ldQuery->get();
+            $data = compact('loadingOrders');
+        }
+
+        if ($tab === 'sheet') {
+            $shQuery = JobOrder::with(['customer', 'transports', 'deposits.shippingLine'])
+                ->where('status', '!=', 'cancelled')
+                ->orderByDesc('id');
+            if ($from) $shQuery->whereDate('order_date', '>=', $from);
+            if ($to) $shQuery->whereDate('order_date', '<=', $to);
+            if ($q !== '') {
+                $shQuery->where(function ($w) use ($q) {
+                    $w->where('order_no', 'like', "%{$q}%")
+                        ->orWhere('bl_no', 'like', "%{$q}%")
+                        ->orWhere('container_no', 'like', "%{$q}%")
+                        ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+                });
+            }
+            $sheetOrders = $shQuery->get();
+            $data = compact('sheetOrders');
+        }
+
+        if ($tab === 'gate_out') {
+            $goQuery = JobOrder::with(['customer', 'transports', 'portEntries'])
+                ->where('status', '!=', 'cancelled')
+                ->orderByDesc('id');
+            if ($request->filled('customer_id')) {
+                $goQuery->where('customer_id', $request->customer_id);
+            }
+            if ($from) $goQuery->whereDate('order_date', '>=', $from);
+            if ($to) $goQuery->whereDate('order_date', '<=', $to);
+            if ($q !== '') {
+                $goQuery->where(function ($w) use ($q) {
+                    $w->where('order_no', 'like', "%{$q}%")
+                        ->orWhere('bl_no', 'like', "%{$q}%")
+                        ->orWhere('container_no', 'like', "%{$q}%")
+                        ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+                });
+            }
+            $allGo = $goQuery->get();
+            $goStatus = $request->query('go_status', 'all');
+            $gatedOutOrders = $goStatus === 'pending'
+                ? collect()
+                : $allGo->filter(fn ($o) => ! empty($o->delivery_date) || $o->status === 'completed')->values();
+            $remainingOrders = $goStatus === 'gated_out'
+                ? collect()
+                : $allGo->filter(fn ($o) => empty($o->delivery_date) && $o->status !== 'completed')->values();
+            $customers = Customer::orderBy('name')->get(['id', 'name']);
+            $selectedCustomer = $request->filled('customer_id') ? Customer::find($request->customer_id) : null;
+            $data = compact('gatedOutOrders', 'remainingOrders', 'customers', 'selectedCustomer', 'goStatus');
+        }
+
+        if ($tab === 'activity') {
+            $actQuery = JobOrder::with(['customer', 'transports.vehicle', 'portEntries', 'expenses', 'deposits'])
+                ->orderByDesc('id');
+            if ($from) $actQuery->whereDate('order_date', '>=', $from);
+            if ($to) $actQuery->whereDate('order_date', '<=', $to);
+            if ($q !== '') {
+                $actQuery->where(function ($w) use ($q) {
+                    $w->where('order_no', 'like', "%{$q}%")
+                        ->orWhere('bl_no', 'like', "%{$q}%")
+                        ->orWhere('container_no', 'like', "%{$q}%")
+                        ->orWhere('gd_no', 'like', "%{$q}%")
+                        ->orWhere('insurance_company', 'like', "%{$q}%")
+                        ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+                });
+            }
+            $activityOrders = $actQuery->get();
+            $data = compact('activityOrders');
+        }
+
+        if ($tab === 'insurance') {
+            $insQuery = JobOrder::with('customer')
+                ->where(function ($w) {
+                    $w->whereNotNull('insurance_company')->where('insurance_company', '!=', '')
+                        ->orWhere('insurance', '>', 0);
+                })
+                ->orderByDesc('order_date');
+            if ($from) $insQuery->whereDate('order_date', '>=', $from);
+            if ($to) $insQuery->whereDate('order_date', '<=', $to);
+            if ($q !== '') {
+                $insQuery->where(function ($w) use ($q) {
+                    $w->where('insurance_company', 'like', "%{$q}%")
+                        ->orWhere('order_no', 'like', "%{$q}%")
+                        ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+                });
+            }
+            $insuranceOrders = $insQuery->get();
+            $insuranceByCompany = $insuranceOrders->groupBy(fn ($o) => $o->insurance_company ?: 'Unspecified')->map(function ($group, $company) {
+                return [
+                    'company' => $company,
+                    'jobs' => $group->count(),
+                    'assessable_value' => (float) $group->sum('assessable_value'),
+                    'total_insurance' => (float) $group->sum('insurance'),
+                    'total_commission' => (float) $group->sum('insurance_commission_amount'),
+                ];
+            })->sortByDesc('total_insurance')->values();
+            $data = compact('insuranceOrders', 'insuranceByCompany');
+        }
 
         if ($tab === 'deposits') {
             $depQuery = SecurityDeposit::with(['shippingLine', 'jobOrder.customer', 'investor'])->orderByDesc('deposit_date');
@@ -224,7 +366,17 @@ class ReportController extends Controller
                 });
             }
             $transportRows = $trQuery->get();
-            $data = compact('transportRows');
+            $transportByCompany = $transportRows->groupBy(fn ($t) => $t->transport_name ?: 'Direct / Unassigned')->map(function ($group, $name) {
+                return [
+                    'name' => $name,
+                    'trips' => $group->count(),
+                    'fare' => (float) $group->sum('fare_amount'),
+                    'diesel' => (float) $group->sum('diesel_amount'),
+                    'other' => (float) $group->sum('other_expense'),
+                    'total' => (float) $group->sum(fn ($t) => $t->totalCost()),
+                ];
+            })->sortByDesc('total')->values();
+            $data = compact('transportRows', 'transportByCompany');
         }
 
         if ($tab === 'port') {
@@ -246,6 +398,11 @@ class ReportController extends Controller
             'tab' => $tab,
             'investorDeposits' => collect(),
             'tabs' => [
+                'activity' => 'All-in-One Activity',
+                'sheet' => 'Tracking Sheet',
+                'loading' => 'Loading Report',
+                'gate_out' => 'Gate Out & Pending',
+                'custom_expenses' => 'Custom Expenses (A/O, P/A, D/C)',
                 'deposits' => 'Security Deposits',
                 'customers' => 'Customer Ledger',
                 'jobs' => 'Job Order Profit / Loss',
@@ -253,9 +410,41 @@ class ReportController extends Controller
                 'salary' => 'Staff Salary',
                 'investors' => 'Investors',
                 'clearance' => 'DO & Clearance',
+                'insurance' => 'Insurance Ledger',
                 'transport' => 'Transport',
                 'port' => 'Port Charges',
             ],
         ], $data));
+    }
+
+    public function updateActivityStatus(Request $request)
+    {
+        $data = $request->validate([
+            'job_order_id' => ['required', 'exists:job_orders,id'],
+            'field' => ['required', 'in:doc_received,release_order_status,gd_status,do_status'],
+            'value' => ['required', 'string', 'max:30'],
+        ]);
+
+        $job = JobOrder::findOrFail($data['job_order_id']);
+
+        if ($data['field'] === 'doc_received') {
+            $job->document_received_date = $data['value'] === 'received' ? now()->toDateString() : null;
+        } elseif ($data['field'] === 'release_order_status') {
+            $job->release_order_status = $data['value'];
+            if ($data['value'] === 'cleared' && ! $job->release_order_date) {
+                $job->release_order_date = now()->toDateString();
+            }
+        } elseif ($data['field'] === 'gd_status') {
+            $job->gd_status = $data['value'];
+        } elseif ($data['field'] === 'do_status') {
+            $job->do_status = $data['value'];
+            if ($data['value'] === 'received' && ! $job->do_payment_date) {
+                $job->do_payment_date = now()->toDateString();
+            }
+        }
+
+        $job->save();
+
+        return back()->with('success', "Job {$job->order_no} status update ho gaya.");
     }
 }

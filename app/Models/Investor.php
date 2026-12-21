@@ -14,6 +14,11 @@ class Investor extends Model
         return $this->hasMany(InvestorTransaction::class);
     }
 
+    public function deposits(): HasMany
+    {
+        return $this->hasMany(SecurityDeposit::class);
+    }
+
     public function vouchers(): HasMany
     {
         return $this->hasMany(Voucher::class);

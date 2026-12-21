@@ -183,7 +183,7 @@
                             @error('commodity') <div class="error-text">{{ $message }}</div> @enderror
                         </div>
                         <div class="field">
-                            <label for="assessable_value">Assessable Value (PKR)</label>
+                            <label for="assessable_value">Assessment (PKR)</label>
                             <input type="number" id="assessable_value" name="assessable_value" min="0" step="0.01" value="{{ old('assessable_value', $order->assessable_value ?? 0) }}" placeholder="e.g. 500000">
                             @error('assessable_value') <div class="error-text">{{ $message }}</div> @enderror
                         </div>
@@ -199,8 +199,23 @@
                         </div>
                         <div class="field">
                             <label for="insurance">Insurance (PKR)</label>
-                            <input type="number" id="insurance" name="insurance" min="0" step="0.01" value="{{ old('insurance', $order->insurance ?? 0) }}" placeholder="e.g. 5000">
+                            <input type="number" id="insurance" name="insurance" min="0" step="0.01" value="{{ old('insurance', $order->insurance ?? 0) }}" placeholder="e.g. 5000" oninput="calcInsComm()">
                             @error('insurance') <div class="error-text">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="field">
+                            <label for="insurance_commission_percent">Insurance Commission (%)</label>
+                            <input type="number" id="insurance_commission_percent" name="insurance_commission_percent" min="0" max="100" step="0.01" value="{{ old('insurance_commission_percent', $order->insurance_commission_percent ?? 0) }}" placeholder="e.g. 10" oninput="calcInsComm()">
+                            <small id="ins_comm_preview" style="color:#0f766e;font-weight:600;display:block;margin-top:4px;">
+                                Commission Payable: {{ pkr($order->insurance_commission_amount ?? 0) }}
+                            </small>
+                            <script>
+                                function calcInsComm() {
+                                    var ins = parseFloat(document.getElementById('insurance').value || 0);
+                                    var pct = parseFloat(document.getElementById('insurance_commission_percent').value || 0);
+                                    var amt = (ins * pct / 100).toFixed(2);
+                                    document.getElementById('ins_comm_preview').innerText = 'Commission Payable: PKR ' + Number(amt).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                                }
+                            </script>
                         </div>
                         <div class="field">
                             <label for="duty">Duty (PKR)</label>
@@ -208,8 +223,50 @@
                             @error('duty') <div class="error-text">{{ $message }}</div> @enderror
                         </div>
                         <div class="field">
+                            <label for="free_days">Free Days</label>
+                            <input type="number" id="free_days" name="free_days" min="0" value="{{ old('free_days', $order->free_days ?? '') }}" placeholder="e.g. 28">
+                            @error('free_days') <div class="error-text">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="field">
+                            <label for="gd_weight">GD Weight</label>
+                            <input type="text" id="gd_weight" name="gd_weight" value="{{ old('gd_weight', $order->gd_weight ?? '') }}" placeholder="e.g. 24,500 KG">
+                            @error('gd_weight') <div class="error-text">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="field">
+                            <label for="marka">Marka</label>
+                            <input type="text" id="marka" name="marka" value="{{ old('marka', $order->marka ?? '') }}" placeholder="e.g. GHAZNI / WALI">
+                            @error('marka') <div class="error-text">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="field">
                             <label for="custom_expense">Custom Expense (PKR)</label>
                             <input type="number" id="custom_expense" name="custom_expense" min="0" step="0.01" value="{{ old('custom_expense', $order->custom_expense ?? 0) }}" placeholder="e.g. 15000">
+                            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px;">
+                                <div>
+                                    <small style="color:#64748b;">A/O</small>
+                                    <input type="number" name="custom_expense_ao" min="0" step="0.01" value="{{ old('custom_expense_ao', $order->custom_expense_ao ?? 0) }}" oninput="sumCustomExp()" class="ce-part">
+                                </div>
+                                <div>
+                                    <small style="color:#64748b;">P/A</small>
+                                    <input type="number" name="custom_expense_pa" min="0" step="0.01" value="{{ old('custom_expense_pa', $order->custom_expense_pa ?? 0) }}" oninput="sumCustomExp()" class="ce-part">
+                                </div>
+                                <div>
+                                    <small style="color:#64748b;">D/C</small>
+                                    <input type="number" name="custom_expense_dc" min="0" step="0.01" value="{{ old('custom_expense_dc', $order->custom_expense_dc ?? 0) }}" oninput="sumCustomExp()" class="ce-part">
+                                </div>
+                                <div>
+                                    <small style="color:#64748b;">Other</small>
+                                    <input type="number" name="custom_expense_other" min="0" step="0.01" value="{{ old('custom_expense_other', $order->custom_expense_other ?? 0) }}" oninput="sumCustomExp()" class="ce-part">
+                                </div>
+                            </div>
+                            <script>
+                                function sumCustomExp() {
+                                    var total = 0;
+                                    document.querySelectorAll('.ce-part').forEach(function (el) {
+                                        total += parseFloat(el.value || 0);
+                                    });
+                                    document.getElementById('custom_expense').value = total.toFixed(2);
+                                }
+                            </script>
                         </div>
                         <div class="field col-2">
                             <label for="gd_remarks">GD Remarks (optional)</label>

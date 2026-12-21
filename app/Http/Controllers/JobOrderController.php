@@ -125,6 +125,15 @@ class JobOrderController extends Controller
         $data['total_amount'] = round($data['qty'] * $data['rate'], 2);
         $data['custom_expense'] = $data['custom_expense'] ?? 0;
         $data['assessable_value'] = $data['assessable_value'] ?? 0;
+        if (! empty($data['delivery_date'])) {
+            $data['status'] = 'completed';
+        }
+        $data['insurance_commission_percent'] = $data['insurance_commission_percent'] ?? 0;
+        $data['insurance_commission_amount'] = round(((float) ($data['insurance'] ?? 0)) * ((float) $data['insurance_commission_percent']) / 100, 2);
+        $ceSum = (float) ($data['custom_expense_ao'] ?? 0) + (float) ($data['custom_expense_pa'] ?? 0) + (float) ($data['custom_expense_dc'] ?? 0) + (float) ($data['custom_expense_other'] ?? 0);
+        if ($ceSum > 0) {
+            $data['custom_expense'] = $ceSum;
+        }
         $data['insurance'] = $data['insurance'] ?? 0;
         $data['duty'] = $data['duty'] ?? 0;
         $data['order_date'] = $data['order_date'] ?? now()->toDateString();
@@ -167,6 +176,15 @@ class JobOrderController extends Controller
         $data['total_amount'] = round($data['qty'] * $data['rate'], 2);
         $data['custom_expense'] = $data['custom_expense'] ?? 0;
         $data['assessable_value'] = $data['assessable_value'] ?? 0;
+        if (! empty($data['delivery_date'])) {
+            $data['status'] = 'completed';
+        }
+        $data['insurance_commission_percent'] = $data['insurance_commission_percent'] ?? 0;
+        $data['insurance_commission_amount'] = round(((float) ($data['insurance'] ?? 0)) * ((float) $data['insurance_commission_percent']) / 100, 2);
+        $ceSum = (float) ($data['custom_expense_ao'] ?? 0) + (float) ($data['custom_expense_pa'] ?? 0) + (float) ($data['custom_expense_dc'] ?? 0) + (float) ($data['custom_expense_other'] ?? 0);
+        if ($ceSum > 0) {
+            $data['custom_expense'] = $ceSum;
+        }
         $data['insurance'] = $data['insurance'] ?? 0;
         $data['duty'] = $data['duty'] ?? 0;
         $jobOrder->update($data);
@@ -338,12 +356,20 @@ class JobOrderController extends Controller
             'commodity' => ['nullable', 'string', 'max:255'],
             'assessable_value' => ['nullable', 'numeric', 'min:0'],
             'insurance' => ['nullable', 'numeric', 'min:0'],
+            'insurance_commission_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'free_days' => ['nullable', 'integer', 'min:0'],
+            'gd_weight' => ['nullable', 'string', 'max:50'],
+            'marka' => ['nullable', 'string', 'max:150'],
             'duty' => ['nullable', 'numeric', 'min:0'],
             'insurance_company' => ['nullable', 'string', 'max:150'],
             'size' => ['nullable', 'string', 'max:20'],
             'qty' => ['nullable', 'integer', 'min:1'],
             'rate' => ['nullable', 'numeric', 'min:0'],
             'custom_expense' => ['nullable', 'numeric', 'min:0'],
+            'custom_expense_ao' => ['nullable', 'numeric', 'min:0'],
+            'custom_expense_pa' => ['nullable', 'numeric', 'min:0'],
+            'custom_expense_dc' => ['nullable', 'numeric', 'min:0'],
+            'custom_expense_other' => ['nullable', 'numeric', 'min:0'],
             'status' => ['required', 'in:pending,in_progress,completed,cancelled'],
             'order_date' => ['nullable', 'date'],
             'delivery_date' => ['nullable', 'date'],

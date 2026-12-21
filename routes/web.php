@@ -16,6 +16,7 @@ use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ShippingLineController;
 use App\Http\Controllers\StaffController;
+use App\Http\Controllers\StaffPortalController;
 use App\Http\Controllers\TransportController;
 use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\VoucherController;
@@ -98,12 +99,16 @@ Route::middleware('auth')->group(function () {
 
     // Staff
     Route::get('/staff', [StaffController::class, 'index'])->name('staff.index');
+    Route::get('/staff-portal', [StaffPortalController::class, 'index'])->name('staff.portal');
+    Route::post('/staff-portal/payment', [StaffPortalController::class, 'storePayment'])->name('staff.portal.payment');
+    Route::post('/staff-portal/expense', [StaffPortalController::class, 'storeExpense'])->name('staff.portal.expense');
     Route::get('/staff/print', [StaffController::class, 'print'])->name('staff.print');
     Route::get('/staff/{staff}', [StaffController::class, 'show'])->name('staff.show');
     Route::get('/staff/{staff}/print', [StaffController::class, 'printStatement'])->name('staff.print-statement');
 
     // Reports
     Route::get('/reports', [ReportController::class, 'index'])->name('reports');
+    Route::post('/reports/activity-status', [ReportController::class, 'updateActivityStatus'])->name('reports.activity-status');
 
     // Write access: admin + accountant
     Route::middleware('role:admin,accountant')->group(function () {

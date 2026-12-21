@@ -28,12 +28,19 @@
             <form class="filter-bar" style="margin:0;flex-wrap:wrap" method="GET" action="{{ route('reports') }}">
                 <input type="hidden" name="tab" value="{{ $tab }}">
                 <input type="text" name="q" value="{{ request('q') }}" placeholder="Search by name / no...">
-                @if($tab === 'customers')
+                @if(in_array($tab, ['customers', 'gate_out'], true))
                     <select name="customer_id">
                         <option value="">All Customers</option>
                         @foreach($customers as $c)
                             <option value="{{ $c->id }}" @selected(request('customer_id') == $c->id)>{{ $c->name }}</option>
                         @endforeach
+                    </select>
+                @endif
+                @if($tab === 'gate_out')
+                    <select name="go_status">
+                        <option value="all" @selected(request('go_status', 'all') === 'all')>All Status (Gate Out + Pending)</option>
+                        <option value="gated_out" @selected(request('go_status') === 'gated_out')>Gate Out Completed Only</option>
+                        <option value="pending" @selected(request('go_status') === 'pending')>Remaining / Pending Only</option>
                     </select>
                 @endif
                 <input type="date" name="from" value="{{ request('from') }}" title="From Date">
@@ -45,6 +52,524 @@
             </form>
         </div>
     </div>
+
+    {{-- ============ CUSTOM EXPENSES (A/O, P/A, D/C, OTHER) ============ --}}
+    @if($tab === 'custom_expenses')
+        <div class="stat-row">
+            <div class="stat"><div class="label">Total A/O</div><div class="value">{{ pkr($customExpenseOrders->sum('custom_expense_ao')) }}</div></div>
+            <div class="stat"><div class="label">Total P/A</div><div class="value">{{ pkr($customExpenseOrders->sum('custom_expense_pa')) }}</div></div>
+            <div class="stat"><div class="label">Total D/C</div><div class="value">{{ pkr($customExpenseOrders->sum('custom_expense_dc')) }}</div></div>
+            <div class="stat"><div class="label">Total Other</div><div class="value">{{ pkr($customExpenseOrders->sum('custom_expense_other')) }}</div></div>
+            <div class="stat"><div class="label">Grand Total</div><div class="value v-red">{{ pkr($customExpenseOrders->sum('custom_expense')) }}</div></div>
+        </div>
+        <div class="card">
+            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'expenses']) Custom Expense Breakdown (A/O, P/A, D/C, Other)</div></div>
+            <div class="card-body p0">
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th>Job #</th>
+                            <th>Customer</th>
+                            <th>Date</th>
+                            <th class="text-end">A/O</th>
+                            <th class="text-end">P/A</th>
+                            <th class="text-end">D/C</th>
+                            <th class="text-end">Other</th>
+                            <th class="text-end">Total</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @forelse($customExpenseOrders as $ce)
+                            <tr>
+                                <td><strong>{{ $ce->order_no }}</strong></td>
+                                <td>{{ $ce->customer->name ?? '-' }}</td>
+                                <td>{{ $ce->order_date ?: '-' }}</td>
+                                <td class="text-end num">{{ pkr($ce->custom_expense_ao ?? 0) }}</td>
+                                <td class="text-end num">{{ pkr($ce->custom_expense_pa ?? 0) }}</td>
+                                <td class="text-end num">{{ pkr($ce->custom_expense_dc ?? 0) }}</td>
+                                <td class="text-end num">{{ pkr($ce->custom_expense_other ?? 0) }}</td>
+                                <td class="text-end num"><strong>{{ pkr($ce->custom_expense ?? 0) }}</strong></td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="8" class="empty-row">Koi custom expense record nahi mila.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- ============ LOADING REPORT ============ --}}
+    @if($tab === 'loading')
+        <div class="card">
+            <div class="card-head" style="display:flex;justify-content:space-between;align-items:center;">
+                <div class="card-title">@include('partials.icon', ['name' => 'transport']) Loading Report</div>
+                <button type="button" class="btn btn-primary btn-sm no-print" onclick="window.print()">@include('partials.icon', ['name' => 'print']) Print / PDF</button>
+            </div>
+            <div class="card-body p0">
+                <div class="table-wrap">
+                    <table class="tbl" style="font-size:12px;border-collapse:collapse;">
+                        <thead>
+                        <tr>
+                            <th>JOB #</th>
+                            <th>CUSTOMER</th>
+                            <th>CONTAINER #</th>
+                            <th>MARKA</th>
+                            <th>VEHICLE #</th>
+                            <th>LOADING DATE</th>
+                            <th>ARRIVAL AT PORT</th>
+                            <th>FREE DAYS</th>
+                            <th>DETENTION START</th>
+                            <th>GD WEIGHT</th>
+                            <th>DESCRIPTION</th>
+                            <th>NO. OF CONT</th>
+                            <th>TRANSPORTER</th>
+                            <th>BORDER AGENT</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @forelse($loadingOrders as $lo)
+                            @php
+                                $tr = $lo->transports->first();
+                                $detentionDate = ($lo->vessel_eta && $lo->free_days)
+                                    ? \Carbon\Carbon::parse($lo->vessel_eta)->addDays((int) $lo->free_days)->format('Y-m-d')
+                                    : '-';
+                            @endphp
+                            <tr>
+                                <td><strong>{{ $lo->order_no }}</strong></td>
+                                <td>{{ $lo->customer->name ?? '-' }}</td>
+                                <td><strong>{{ $lo->container_no ?: '-' }}</strong></td>
+                                <td>{{ strtoupper($lo->marka ?: ($lo->customer->name ?? '-')) }}</td>
+                                <td>
+                                    {{ $tr?->vehicle?->vehicle_no ?: '-' }}
+                                    @if($tr && $tr->driver_phone)<br><span style="color:#64748b;font-size:11px;">{{ $tr->driver_phone }}</span>@endif
+                                </td>
+                                <td>{{ $tr?->trip_date ?: ($lo->delivery_date ?: '-') }}</td>
+                                <td>{{ $lo->vessel_eta ?: '-' }}</td>
+                                <td>{{ $lo->free_days ? $lo->free_days . ' DAYS' : '-' }}</td>
+                                <td>{{ $detentionDate }}</td>
+                                <td>{{ $lo->gd_weight ?: '-' }}</td>
+                                <td>{{ strtoupper($lo->commodity ?: ($lo->description ?: '-')) }}</td>
+                                <td>{{ $lo->qty ? ($lo->qty . 'X' . ($lo->size ?: '40')) : '-' }} {{ $lo->no_of_packages ? 'STC ' . $lo->no_of_packages . ' PKGS' : '' }}</td>
+                                <td>{{ strtoupper($tr->transport_name ?? '-') }}</td>
+                                <td>{{ strtoupper($lo->border_agent ?: '-') }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="14" class="empty-row">Koi loading record nahi mila.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- ============ TRACKING SHEET (EXCEL STYLE) ============ --}}
+    @if($tab === 'sheet')
+        <div class="card">
+            <div class="card-head">
+                <div class="card-title">@include('partials.icon', ['name' => 'job']) Job Tracking Sheet (Green = Gate Out / Loading, Yellow = Release OK / In Progress, White = Pending)</div>
+            </div>
+            <div class="card-body p0">
+                <div class="table-wrap">
+                    <table class="tbl" style="font-size:12px;border-collapse:collapse;">
+                        <thead>
+                        <tr style="background:#f59e0b;color:#111827;">
+                            <th style="background:#f59e0b;color:#111827;border:1px solid #d97706;">JOB NO</th>
+                            <th style="background:#f59e0b;color:#111827;border:1px solid #d97706;">BL / CONT</th>
+                            <th style="background:#f59e0b;color:#111827;border:1px solid #d97706;">CONT NO</th>
+                            <th style="background:#f59e0b;color:#111827;border:1px solid #d97706;">MARKA</th>
+                            <th style="background:#f59e0b;color:#111827;border:1px solid #d97706;">LINE</th>
+                            <th style="background:#f59e0b;color:#111827;border:1px solid #d97706;">DOC RCVD</th>
+                            <th style="background:#f59e0b;color:#111827;border:1px solid #d97706;">ETA</th>
+                            <th style="background:#f59e0b;color:#111827;border:1px solid #d97706;">REMARKS / BONDED</th>
+                            <th style="background:#f59e0b;color:#111827;border:1px solid #d97706;">DESTINATION</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @forelse($sheetOrders as $so)
+                            @php
+                                $tr = $so->transports->first();
+                                $line = $so->deposits->first()?->shippingLine?->name ?? ($so->vessel_name ?: '-');
+                                $isGreen = !empty($so->delivery_date) || $so->status === 'completed';
+                                $isYellow = !$isGreen && (($so->release_order_status ?? 'pending') === 'cleared' || ($so->gd_status ?? 'pending') === 'cleared');
+                                $rowBg = $isGreen ? '#bbf7d0' : ($isYellow ? '#fef08a' : '#ffffff');
+                                $remarks = [];
+                                if (($so->release_order_status ?? 'pending') === 'cleared') $remarks[] = 'RELEASE OK';
+                                else $remarks[] = 'RELEASE BALANCE';
+                                if (($so->gd_status ?? 'pending') === 'cleared') $remarks[] = 'GD CLEARED';
+                                if ($isGreen) $remarks[] = 'GATE OUT / LOADING';
+                                if ($tr && $tr->transport_name) $remarks[] = 'TRANSPORTER: ' . strtoupper($tr->transport_name);
+                                if ($so->gd_remarks) $remarks[] = strtoupper($so->gd_remarks);
+                            @endphp
+                            <tr style="background:{{ $rowBg }};">
+                                <td style="border:1px solid #cbd5e1;font-weight:700;">{{ $so->order_no }}</td>
+                                <td style="border:1px solid #cbd5e1;">{{ $so->bl_no ?: '-' }}</td>
+                                <td style="border:1px solid #cbd5e1;">{{ $so->container_no ?: '-' }}</td>
+                                <td style="border:1px solid #cbd5e1;font-weight:600;">{{ strtoupper($so->customer->name ?? ($so->consignee_name ?? '-')) }}</td>
+                                <td style="border:1px solid #cbd5e1;">{{ strtoupper($line) }}</td>
+                                <td style="border:1px solid #cbd5e1;">{{ $so->document_received_date ?: '-' }}</td>
+                                <td style="border:1px solid #cbd5e1;">{{ $so->vessel_eta ?: '-' }}</td>
+                                <td style="border:1px solid #cbd5e1;font-weight:600;">{{ implode(' / ', $remarks) }}</td>
+                                <td style="border:1px solid #cbd5e1;font-weight:700;">{{ strtoupper($tr->to_location ?? '-') }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="9" class="empty-row">Koi record nahi mila.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- ============ GATE OUT & PENDING ============ --}}
+    @if($tab === 'gate_out')
+        @if(!empty($selectedCustomer))
+            <div class="card" style="margin-bottom:12px;border-left:4px solid #0f766e;">
+                <div class="card-body" style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;">
+                    <div>
+                        <strong>Customer Report:</strong> {{ $selectedCustomer->name }}
+                        @if(($goStatus ?? 'all') !== 'all')
+                            &nbsp;|&nbsp; <strong>Status:</strong> {{ $goStatus === 'gated_out' ? 'Gate Out Completed' : 'Remaining / Pending' }}
+                        @endif
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm no-print" onclick="window.print()">@include('partials.icon', ['name' => 'print']) Print Customer Report</button>
+                </div>
+            </div>
+        @endif
+        <div class="stat-row">
+            <div class="stat"><div class="label">Total Active Jobs</div><div class="value">{{ $gatedOutOrders->count() + $remainingOrders->count() }}</div></div>
+            <div class="stat"><div class="label">Gate Out Completed</div><div class="value v-green">{{ $gatedOutOrders->count() }}</div></div>
+            <div class="stat"><div class="label">Remaining (Pending)</div><div class="value v-red">{{ $remainingOrders->count() }}</div></div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+            <div class="card-head"><div class="card-title" style="color:#059669;">@include('partials.icon', ['name' => 'check']) Gate Out Completed (Customer-wise)</div></div>
+            <div class="card-body p0">
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th>Customer</th>
+                            <th>Job #</th>
+                            <th>BL / Container</th>
+                            <th>Route / Port</th>
+                            <th>Gate Out Date</th>
+                            <th class="text-end">Amount</th>
+                            <th class="no-print">Action</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @forelse($gatedOutOrders as $go)
+                            @php $tr = $go->transports->first(); @endphp
+                            <tr>
+                                <td><strong>{{ $go->customer->name ?? '-' }}</strong></td>
+                                <td>{{ $go->order_no }}</td>
+                                <td>{{ $go->bl_no ?: '-' }} / {{ $go->container_no ?: '-' }}</td>
+                                <td>{{ $tr ? ($tr->from_location . ' → ' . $tr->to_location) : ($go->portEntries->first()->port_name ?? '-') }}</td>
+                                <td><span style="color:#059669;font-weight:700;">{{ $go->delivery_date ?: 'Completed' }}</span></td>
+                                <td class="text-end num">{{ pkr($go->total_amount ?? 0) }}</td>
+                                <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('job-orders.show', $go) }}">View</a></td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="7" class="empty-row">Abhi koi job gate out nahi hui.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><div class="card-title" style="color:#dc2626;">@include('partials.icon', ['name' => 'activity']) Remaining Jobs — Kahan Pending Hai</div></div>
+            <div class="card-body p0">
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th>Customer</th>
+                            <th>Job #</th>
+                            <th>BL / Container</th>
+                            <th>Order Date</th>
+                            <th>Kahan Pending Hai (Pending Stages)</th>
+                            <th class="text-end">Amount</th>
+                            <th class="no-print">Action</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @forelse($remainingOrders as $ro)
+                            @php
+                                $pendingAt = [];
+                                if (empty($ro->document_received_date)) $pendingAt[] = 'Doc Pending';
+                                if (($ro->release_order_status ?? 'pending') !== 'cleared') $pendingAt[] = 'RO Pending';
+                                if (($ro->gd_status ?? 'pending') !== 'cleared') $pendingAt[] = 'GD: ' . ucfirst($ro->gd_status ?? 'pending');
+                                if (($ro->do_status ?? 'pending') !== 'received') $pendingAt[] = 'DO Pending';
+                                if (empty($pendingAt)) $pendingAt[] = 'Transport / Gate Out Pending';
+                            @endphp
+                            <tr>
+                                <td><strong>{{ $ro->customer->name ?? '-' }}</strong></td>
+                                <td>{{ $ro->order_no }}</td>
+                                <td>{{ $ro->bl_no ?: '-' }} / {{ $ro->container_no ?: '-' }}</td>
+                                <td>{{ $ro->order_date ?: '-' }}</td>
+                                <td>
+                                    @foreach($pendingAt as $stage)
+                                        <span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#fee2e2;color:#991b1b;font-size:11px;font-weight:600;margin:1px 2px;">{{ $stage }}</span>
+                                    @endforeach
+                                </td>
+                                <td class="text-end num">{{ pkr($ro->total_amount ?? 0) }}</td>
+                                <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('job-orders.show', $ro) }}">View</a></td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="7" class="empty-row">Tamam jobs gate out ho chuki hain!</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- ============ ALL-IN-ONE ACTIVITY ============ --}}
+    @if($tab === 'activity')
+        @php
+            $totAssessable = $activityOrders->sum('assessable_value');
+            $totInsurance = $activityOrders->sum('insurance');
+            $totDoPayment = $activityOrders->sum('do_payment_amount');
+            $totJobExpenses = $activityOrders->sum(fn ($o) => $o->totalCost() + (float) ($o->insurance ?? 0) + (float) ($o->duty ?? 0));
+        @endphp
+        <div class="stat-row">
+            <div class="stat"><div class="label">Total Jobs</div><div class="value">{{ $activityOrders->count() }}</div></div>
+            <div class="stat"><div class="label">Assessment Value</div><div class="value">{{ pkr($totAssessable) }}</div></div>
+            <div class="stat"><div class="label">Insurance Paid</div><div class="value v-gold">{{ pkr($totInsurance) }}</div></div>
+            <div class="stat"><div class="label">DO Payments</div><div class="value">{{ pkr($totDoPayment) }}</div></div>
+            <div class="stat"><div class="label">Total Job Cost</div><div class="value v-red">{{ pkr($totJobExpenses) }}</div></div>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'job']) All-in-One Job Activity &amp; Expense Detail</div></div>
+            <div class="card-body p0">
+                <div class="table-wrap">
+                    <table class="tbl" style="font-size:12px;">
+                        <thead>
+                        <tr>
+                            <th>Job # / Customer</th>
+                            <th>Doc Received</th>
+                            <th>Vessel ETA</th>
+                            <th>Release Order</th>
+                            <th>GD Status</th>
+                            <th class="text-end">Assessment </th>
+                            <th>Insurance</th>
+                            <th>DO Status / Amt</th>
+                            <th>Transport &amp; Route</th>
+                            <th>Port / Gate Out</th>
+                            <th class="text-end">Total Expense</th>
+                            <th class="no-print">Action</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @forelse($activityOrders as $ao)
+                            @php
+                                $tr = $ao->transports->first();
+                                $pt = $ao->portEntries->first();
+                                $jobTotalExp = $ao->totalCost() + (float) ($ao->insurance ?? 0) + (float) ($ao->duty ?? 0);
+                            @endphp
+                            <tr>
+                                <td>
+                                    <strong>{{ $ao->order_no }}</strong><br>
+                                    <span style="color:#64748b;">{{ $ao->customer->name ?? '-' }}</span>
+                                </td>
+                                <td>
+                                    @if($ao->document_received_date)
+                                        <span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#dcfce7;color:#166534;font-weight:700;">&#10003; Received</span><br>
+                                        <span style="font-size:11px;color:#475569;">{{ $ao->document_received_date }}</span>
+                                        <form method="POST" action="{{ route('reports.activity-status') }}" class="no-print" style="margin-top:3px;">
+                                            @csrf
+                                            <input type="hidden" name="job_order_id" value="{{ $ao->id }}">
+                                            <input type="hidden" name="field" value="doc_received">
+                                            <input type="hidden" name="value" value="pending">
+                                            <button type="submit" style="font-size:10px;padding:1px 6px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;cursor:pointer;">Set Pending</button>
+                                        </form>
+                                    @else
+                                        @php $docLate = $ao->vessel_eta && $ao->vessel_eta <= now()->toDateString(); @endphp
+                                        <span style="display:inline-block;padding:2px 7px;border-radius:999px;background:{{ $docLate ? '#fee2e2' : '#fef3c7' }};color:{{ $docLate ? '#991b1b' : '#92400e' }};font-weight:700;">
+                                            {{ $docLate ? 'Late / Pending' : 'Pending' }}
+                                        </span>
+                                        <form method="POST" action="{{ route('reports.activity-status') }}" class="no-print" style="margin-top:3px;">
+                                            @csrf
+                                            <input type="hidden" name="job_order_id" value="{{ $ao->id }}">
+                                            <input type="hidden" name="field" value="doc_received">
+                                            <input type="hidden" name="value" value="received">
+                                            <button type="submit" style="font-size:10px;padding:1px 6px;border:1px solid #16a34a;border-radius:4px;background:#dcfce7;color:#166534;font-weight:600;cursor:pointer;">Mark Received</button>
+                                        </form>
+                                    @endif
+                                </td>
+                                <td>{{ $ao->vessel_eta ?: '-' }}</td>
+                                <td>
+                                    @php
+                                        $roCleared = ($ao->release_order_status ?? 'pending') === 'cleared';
+                                        $roLate = !$roCleared && $ao->release_order_date && $ao->release_order_date <= now()->toDateString();
+                                    @endphp
+                                    @if($roCleared)
+                                        <span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#dcfce7;color:#166534;font-weight:700;">&#10003; Cleared</span>
+                                    @elseif($roLate)
+                                        <span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#fee2e2;color:#991b1b;font-weight:700;">Late</span>
+                                    @else
+                                        <span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:600;">Expected</span>
+                                    @endif
+                                    <br><span style="font-size:11px;color:#475569;">{{ $ao->release_order_date ?: '-' }}</span>
+                                    <form method="POST" action="{{ route('reports.activity-status') }}" class="no-print" style="margin-top:3px;">
+                                        @csrf
+                                        <input type="hidden" name="job_order_id" value="{{ $ao->id }}">
+                                        <input type="hidden" name="field" value="release_order_status">
+                                        <input type="hidden" name="value" value="{{ $roCleared ? 'pending' : 'cleared' }}">
+                                        <button type="submit" style="font-size:10px;padding:1px 6px;border:1px solid {{ $roCleared ? '#cbd5e1' : '#16a34a' }};border-radius:4px;background:{{ $roCleared ? '#fff' : '#dcfce7' }};color:{{ $roCleared ? '#334155' : '#166534' }};cursor:pointer;">
+                                            {{ $roCleared ? 'Set Pending' : 'Mark Cleared' }}
+                                        </button>
+                                    </form>
+                                </td>
+                                <td>
+                                    @if(($ao->gd_status ?? 'pending') === 'cleared')
+                                        <span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#dcfce7;color:#166534;font-weight:700;">&#9873; Cleared</span>
+                                    @else
+                                        <span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:600;">{{ ucfirst($ao->gd_status ?? 'pending') }}</span>
+                                    @endif
+                                    <form method="POST" action="{{ route('reports.activity-status') }}" class="no-print" style="margin-top:3px;">
+                                        @csrf
+                                        <input type="hidden" name="job_order_id" value="{{ $ao->id }}">
+                                        <input type="hidden" name="field" value="gd_status">
+                                        <select name="value" onchange="this.form.submit()" style="font-size:10px;padding:1px 4px;border:1px solid #cbd5e1;border-radius:4px;">
+                                            @foreach(['pending', 'filed', 'scanning', 'examination', 'cleared', 'hold'] as $gs)
+                                                <option value="{{ $gs }}" @selected(($ao->gd_status ?? 'pending') === $gs)>{{ ucfirst($gs) }}</option>
+                                            @endforeach
+                                        </select>
+                                    </form>
+                                </td>
+                                <td class="text-end num">{{ pkr($ao->assessable_value ?? 0) }}</td>
+                                <td>
+                                    {{ $ao->insurance_company ?: '-' }}<br>
+                                    <span class="num">{{ pkr($ao->insurance ?? 0) }}</span>
+                                </td>
+                                <td>
+                                    @php $doCleared = ($ao->do_status ?? 'pending') === 'received'; @endphp
+                                    @if($doCleared)
+                                        <span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#dcfce7;color:#166534;font-weight:700;">&#10003; Received</span>
+                                    @else
+                                        <span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#fee2e2;color:#991b1b;font-weight:700;">Pending (Reh Gaya)</span>
+                                    @endif
+                                    <br><span class="num">{{ pkr($ao->do_payment_amount ?? 0) }}</span>
+                                    <form method="POST" action="{{ route('reports.activity-status') }}" class="no-print" style="margin-top:3px;">
+                                        @csrf
+                                        <input type="hidden" name="job_order_id" value="{{ $ao->id }}">
+                                        <input type="hidden" name="field" value="do_status">
+                                        <input type="hidden" name="value" value="{{ $doCleared ? 'pending' : 'received' }}">
+                                        <button type="submit" style="font-size:10px;padding:1px 6px;border:1px solid {{ $doCleared ? '#cbd5e1' : '#16a34a' }};border-radius:4px;background:{{ $doCleared ? '#fff' : '#dcfce7' }};color:{{ $doCleared ? '#334155' : '#166534' }};cursor:pointer;">
+                                            {{ $doCleared ? 'Set Pending' : 'Mark Received' }}
+                                        </button>
+                                    </form>
+                                </td>
+                                <td>
+                                    @if($tr)
+                                        <strong>{{ $tr->transport_name ?: 'Direct' }}</strong><br>
+                                        <span style="color:#64748b;">{{ $tr->from_location ?: '-' }} &rarr; {{ $tr->to_location ?: '-' }}</span><br>
+                                        <span class="num">{{ pkr($ao->transportCost()) }}</span>
+                                    @else
+                                        -
+                                    @endif
+                                </td>
+                                <td>
+                                    {{ $pt ? ($pt->port_name . ' (' . ($pt->entry_date ?: '-') . ')') : '-' }}<br>
+                                    <span style="color:#64748b;">Gate Out: {{ $ao->delivery_date ?: '-' }}</span>
+                                </td>
+                                <td class="text-end num"><strong>{{ pkr($jobTotalExp) }}</strong></td>
+                                <td class="no-print">
+                                    <a class="btn btn-outline btn-sm" href="{{ route('job-orders.show', $ao) }}">View</a>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="12" class="empty-row">Koi record nahi mila.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- ============ INSURANCE LEDGER ============ --}}
+    @if($tab === 'insurance')
+        <div class="card" style="margin-bottom:16px">
+            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'chart']) Insurance Company-wise Ledger</div></div>
+            <div class="card-body p0">
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th>Insurance Company</th>
+                            <th class="text-center">Jobs</th>
+                            <th class="text-end">Total Assessment Value</th>
+                            <th class="text-end">Total Insurance</th>
+                            <th class="text-end">Commission Payable</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @forelse($insuranceByCompany as $ic)
+                            <tr>
+                                <td><strong>{{ $ic['company'] }}</strong></td>
+                                <td class="text-center">{{ $ic['jobs'] }}</td>
+                                <td class="text-end num">{{ pkr($ic['assessable_value']) }}</td>
+                                <td class="text-end num"><strong>{{ pkr($ic['total_insurance']) }}</strong></td>
+                                <td class="text-end num" style="color:#0f766e;"><strong>{{ pkr($ic['total_commission'] ?? 0) }}</strong></td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4" class="empty-row">Koi insurance record nahi mila.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'job']) Job-wise Insurance Detail</div></div>
+            <div class="card-body p0">
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th>Job #</th>
+                            <th>Customer</th>
+                            <th>Insurance Company</th>
+                            <th>Date</th>
+                            <th class="text-end">Assessment Value</th>
+                            <th class="text-end">Insurance Amount</th>
+                            <th class="text-center">Comm %</th>
+                            <th class="text-end">Commission Payable</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @forelse($insuranceOrders as $io)
+                            <tr>
+                                <td><strong>{{ $io->order_no }}</strong></td>
+                                <td>{{ $io->customer->name ?? '-' }}</td>
+                                <td>{{ $io->insurance_company ?: '-' }}</td>
+                                <td>{{ $io->order_date ?: '-' }}</td>
+                                <td class="text-end num">{{ pkr($io->assessable_value ?? 0) }}</td>
+                                <td class="text-end num"><strong>{{ pkr($io->insurance ?? 0) }}</strong></td>
+                                <td class="text-center num">{{ number_format($io->insurance_commission_percent ?? 0, 2) }}%</td>
+                                <td class="text-end num" style="color:#0f766e;"><strong>{{ pkr($io->insurance_commission_amount ?? 0) }}</strong></td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="empty-row">Koi record nahi mila.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
 
     {{-- ============ SECURITY DEPOSITS ============ --}}
     @if($tab === 'deposits')
@@ -672,6 +1197,39 @@
 
     {{-- ============ TRANSPORT ============ --}}
     @if($tab === 'transport')
+        <div class="card" style="margin-bottom:16px">
+            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'transport']) Transport-wise Ledger Summary</div></div>
+            <div class="card-body p0">
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th>Transport Company</th>
+                            <th class="text-center">Trips</th>
+                            <th class="text-end">Fare</th>
+                            <th class="text-end">Diesel</th>
+                            <th class="text-end">Other</th>
+                            <th class="text-end">Total</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @forelse($transportByCompany ?? [] as $tc)
+                            <tr>
+                                <td><strong>{{ $tc['name'] }}</strong></td>
+                                <td class="text-center">{{ $tc['trips'] }}</td>
+                                <td class="text-end num">{{ pkr($tc['fare']) }}</td>
+                                <td class="text-end num">{{ pkr($tc['diesel']) }}</td>
+                                <td class="text-end num">{{ pkr($tc['other']) }}</td>
+                                <td class="text-end num"><strong>{{ pkr($tc['total']) }}</strong></td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="empty-row">Koi transport ledger nahi mila.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
         <div class="card">
             <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'transport']) Transport Report</div></div>
             <div class="card-body p0">

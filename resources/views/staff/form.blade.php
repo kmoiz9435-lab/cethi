@@ -44,6 +44,12 @@
                         <label for="salary">Monthly Salary (PKR) <span class="req">*</span></label>
                         <input type="number" id="salary" name="salary" min="0" step="0.01" required value="{{ old('salary', $member->salary ?? 0) }}">
                     </div>
+                    @if(! $member->exists)
+                        <div class="field">
+                            <label for="portal_password">Portal Password (Optional — Email zaroori hai)</label>
+                            <input type="password" id="portal_password" name="portal_password" placeholder="Staff portal login ke liye">
+                        </div>
+                    @endif
                     <div class="field col-2">
                         <label for="address">Address</label>
                         <textarea id="address" name="address">{{ old('address', $member->address) }}</textarea>

@@ -9,12 +9,17 @@ class Expense extends Model
 {
     protected $fillable = [
         'expense_no', 'category', 'description', 'amount', 'expense_date',
-        'job_order_id', 'vehicle_id', 'payment_method', 'notes', 'created_by',
+        'job_order_id', 'staff_id', 'vehicle_id', 'payment_method', 'notes', 'created_by',
     ];
 
     public function jobOrder(): BelongsTo
     {
         return $this->belongsTo(JobOrder::class);
+    }
+
+    public function staff(): BelongsTo
+    {
+        return $this->belongsTo(Staff::class);
     }
 
     public function vehicle(): BelongsTo

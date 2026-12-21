@@ -372,4 +372,24 @@
             </div>
         </div>
     </div>
+    <div class="card" style="margin-top:16px;">
+        <div class="card-head">
+            <div class="card-title">@include('partials.icon', ['name' => 'reports']) One-Click Reports &amp; Ledgers</div>
+        </div>
+        <div class="card-body">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
+                <a href="{{ route('reports', ['tab' => 'activity']) }}" class="btn btn-outline" style="justify-content:flex-start;">All-in-One Activity</a>
+                <a href="{{ route('reports', ['tab' => 'sheet']) }}" class="btn btn-outline" style="justify-content:flex-start;">Tracking Sheet (Excel)</a>
+                <a href="{{ route('reports', ['tab' => 'loading']) }}" class="btn btn-outline" style="justify-content:flex-start;">Loading Report (PDF)</a>
+                <a href="{{ route('reports', ['tab' => 'gate_out']) }}" class="btn btn-outline" style="justify-content:flex-start;">Gate Out &amp; Pending</a>
+                <a href="{{ route('reports', ['tab' => 'clearance']) }}" class="btn btn-outline" style="justify-content:flex-start;">DO &amp; Clearance</a>
+                <a href="{{ route('reports', ['tab' => 'insurance']) }}" class="btn btn-outline" style="justify-content:flex-start;">Insurance Ledger</a>
+                <a href="{{ route('reports', ['tab' => 'transport']) }}" class="btn btn-outline" style="justify-content:flex-start;">Transport Ledger</a>
+                <a href="{{ route('reports', ['tab' => 'port']) }}" class="btn btn-outline" style="justify-content:flex-start;">Port Charges</a>
+                <a href="{{ route('reports', ['tab' => 'customers']) }}" class="btn btn-outline" style="justify-content:flex-start;">Customer Ledger</a>
+                <a href="{{ route('reports', ['tab' => 'deposits']) }}" class="btn btn-outline" style="justify-content:flex-start;">Security Deposits</a>
+                <a href="{{ route('staff.portal') }}" class="btn btn-outline" style="justify-content:flex-start;">Staff Portal &amp; Ledger</a>
+            </div>
+        </div>
+    </div>
 @endsection

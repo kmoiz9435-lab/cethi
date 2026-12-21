@@ -70,7 +70,34 @@ class StaffController extends Controller
         $data = $this->validated($request);
         $data['emp_no'] = next_number(Staff::class, 'emp_no', 'EMP', 3);
         $data['is_active'] = $request->boolean('is_active', true);
+        $data['daily_payment'] = $data['daily_payment'] ?? 0;
+
+        if ($request->filled('portal_password') && ! empty($data['email'])) {
+            $user = \App\Models\User::firstOrCreate(
+                ['email' => $data['email']],
+                [
+                    'name' => $data['name'],
+                    'password' => \Illuminate\Support\Facades\Hash::make($request->portal_password),
+                    'role' => 'staff',
+                ]
+            );
+            $data['user_id'] = $user->id;
+        }
+
         $member = Staff::create($data);
+
+        if ($member->daily_payment > 0 && $request->boolean('assign_today', true)) {
+            StaffPayment::create([
+                'staff_id' => $member->id,
+                'amount' => $member->daily_payment,
+                'type' => 'daily',
+                'pay_date' => now()->toDateString(),
+                'payment_method' => 'cash',
+                'notes' => 'Initial daily payment assigned',
+                'created_by' => auth()->id(),
+            ]);
+        }
+
         log_activity('staff', "Staff member {$member->name} added");
 
         return redirect()->route('staff.show', $member)->with('success', 'Staff member add ho gaya.');
@@ -147,6 +174,7 @@ class StaffController extends Controller
             'email' => ['nullable', 'email', 'max:150'],
             'joining_date' => ['nullable', 'date'],
             'salary' => ['required', 'numeric', 'min:0'],
+            'daily_payment' => ['nullable', 'numeric', 'min:0'],
             'address' => ['nullable', 'string', 'max:1000'],
         ]);
     }
