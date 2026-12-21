@@ -17,6 +17,9 @@
         if (!isset($r['vehicle_freight']) && $order->transports->sum('fare_amount') > 0) {
             $r['vehicle_freight'] = (float) $order->transports->sum('fare_amount');
         }
+        if (!isset($r['insurance']) && (float) ($order->insurance ?? 0) > 0) {
+            $r['insurance'] = (float) $order->insurance;
+        }
         if (!isset($w['scanning_exam']) && (float) ($order->custom_expense ?? 0) > 0) {
             $w['scanning_exam'] = (float) $order->custom_expense;
         }

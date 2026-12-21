@@ -9,10 +9,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class JobOrder extends Model
 {
     protected $fillable = [
-        'order_no', 'customer_id', 'consignee_name', 'border_agent', 'description',
+        'order_no', 'customer_id', 'consignee_name', 'consignee_phone', 'border_agent', 'description',
         'bl_no', 'container_no', 'no_of_packages', 'document_received_date',
         'vessel_name', 'vessel_eta', 'release_order_status', 'release_order_date',
         'gd_no', 'gd_date', 'gd_status', 'gd_remarks',
+        'commodity', 'assessable_value', 'insurance', 'duty', 'insurance_company',
         'do_status', 'do_payment_amount', 'do_payment_date',
         'size', 'qty', 'rate', 'total_amount', 'custom_expense',
         'status', 'order_date', 'delivery_date', 'notes', 'bill_data', 'created_by',

@@ -75,6 +75,10 @@
                         <div class="dd">{{ $order->consignee_name ?: ($order->customer->company ?? '-') }}</div>
                     </div>
                     <div class="dl-item">
+                        <div class="dt">Consignee Number</div>
+                        <div class="dd">{{ $order->consignee_phone ?: '-' }}</div>
+                    </div>
+                    <div class="dl-item">
                         <div class="dt">Border Agent</div>
                         <div class="dd">{{ $order->border_agent ?: '-' }}</div>
                     </div>
@@ -109,6 +113,26 @@
                     <div class="dl-item">
                         <div class="dt">GD No. / Date</div>
                         <div class="dd">{{ $order->gd_no ?: '-' }} {{ $order->gd_date ? '(' . fmt_date($order->gd_date) . ')' : '' }}</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">Commodity</div>
+                        <div class="dd">{{ $order->commodity ?: '-' }}</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">Assessable Value</div>
+                        <div class="dd">{{ pkr($order->assessable_value ?? 0) }}</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">Insurance Company</div>
+                        <div class="dd">{{ $order->insurance_company ?: '-' }}</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">Insurance</div>
+                        <div class="dd">{{ pkr($order->insurance ?? 0) }}</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">Duty</div>
+                        <div class="dd">{{ pkr($order->duty ?? 0) }}</div>
                     </div>
                     <div class="dl-item">
                         <div class="dt">Release Order Date</div>

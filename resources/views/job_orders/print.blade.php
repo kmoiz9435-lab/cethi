@@ -12,7 +12,12 @@
         <div><span>Customer:</span> <b>{{ $order->customer->name ?? '-' }}</b></div>
         <div><span>Order Date:</span> {{ fmt_date($order->order_date) }}</div>
         <div><span>Company:</span> {{ $order->customer->company ?? '-' }}</div>
+        <div><span>Consignee:</span> {{ $order->consignee_name ?: '-' }} @if($order->consignee_phone) ({{ $order->consignee_phone }}) @endif</div>
         <div><span>Border Agent:</span> {{ $order->border_agent ?: '-' }}</div>
+        <div><span>Commodity:</span> {{ $order->commodity ?: '-' }}</div>
+        <div><span>Assessable Value:</span> {{ pkr($order->assessable_value ?? 0) }}</div>
+        <div><span>Insurance:</span> {{ pkr($order->insurance ?? 0) }} @if($order->insurance_company) ({{ $order->insurance_company }}) @endif</div>
+        <div><span>Duty:</span> {{ pkr($order->duty ?? 0) }}</div>
         <div><span>Delivery Date:</span> {{ $order->delivery_date ? fmt_date($order->delivery_date) : '-' }}</div>
         <div><span>Status:</span> {{ status_label($order->status) }}</div>
         <div><span>Phone:</span> {{ $order->customer->phone ?? '-' }}</div>

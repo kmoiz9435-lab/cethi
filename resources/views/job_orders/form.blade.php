@@ -46,7 +46,12 @@
                         <select id="customer_id" name="customer_id" required class="@error('customer_id') is-invalid @enderror">
                             <option value="">-- Select Customer --</option>
                             @foreach($customers as $c)
-                                <option value="{{ $c->id }}" @selected(old('customer_id', $order->customer_id ?? $selectedCustomer) == $c->id)>
+                                @php $def = $customerDefaults[$c->id] ?? ['consignee_name' => '', 'consignee_phone' => '', 'border_agent' => '']; @endphp
+                                <option value="{{ $c->id }}"
+                                        data-consignee-name="{{ $def['consignee_name'] }}"
+                                        data-consignee-phone="{{ $def['consignee_phone'] }}"
+                                        data-border-agent="{{ $def['border_agent'] }}"
+                                        @selected(old('customer_id', $order->customer_id ?? $selectedCustomer) == $c->id)>
                                     {{ $c->name }}@if($c->company) ({{ $c->company }})@endif
                                 </option>
                             @endforeach
@@ -75,8 +80,19 @@
                     </div>
 
                     <div class="field">
+                        <label for="consignee_phone">Consignee Number (optional)</label>
+                        <input type="text" id="consignee_phone" name="consignee_phone" value="{{ old('consignee_phone', $order->consignee_phone) }}" placeholder="e.g. 03XX-XXXXXXX">
+                        @error('consignee_phone') <div class="error-text">{{ $message }}</div> @enderror
+                    </div>
+
+                    <div class="field">
                         <label for="border_agent">Border Agent (optional)</label>
-                        <input type="text" id="border_agent" name="border_agent" value="{{ old('border_agent', $order->border_agent) }}" placeholder="e.g. Haji Gul - 0300-1234567">
+                        <input type="text" id="border_agent" name="border_agent" list="border-agent-options" value="{{ old('border_agent', $order->border_agent) }}" placeholder="e.g. Haji Gul - 0300-1234567">
+                        <datalist id="border-agent-options">
+                            @foreach($borderAgents ?? [] as $agent)
+                                <option value="{{ $agent }}">
+                            @endforeach
+                        </datalist>
                         @error('border_agent') <div class="error-text">{{ $message }}</div> @enderror
                     </div>
 
@@ -160,6 +176,36 @@
                                 <option value="cleared" @selected(old('gd_status', $order->gd_status) === 'cleared')>Cleared (Ready for Next Step)</option>
                                 <option value="hold" @selected(old('gd_status', $order->gd_status) === 'hold')>Hold</option>
                             </select>
+                        </div>
+                        <div class="field col-2">
+                            <label for="commodity">Commodity</label>
+                            <input type="text" id="commodity" name="commodity" value="{{ old('commodity', $order->commodity) }}" placeholder="e.g. Steel Fabrication / Machinery">
+                            @error('commodity') <div class="error-text">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="field">
+                            <label for="assessable_value">Assessable Value (PKR)</label>
+                            <input type="number" id="assessable_value" name="assessable_value" min="0" step="0.01" value="{{ old('assessable_value', $order->assessable_value ?? 0) }}" placeholder="e.g. 500000">
+                            @error('assessable_value') <div class="error-text">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="field">
+                            <label for="insurance_company">Insurance Company</label>
+                            <select id="insurance_company" name="insurance_company">
+                                <option value="">-- Select Insurance Company --</option>
+                                @foreach($insuranceCompanies as $company)
+                                    <option value="{{ $company }}" @selected(old('insurance_company', $order->insurance_company) === $company)>{{ $company }}</option>
+                                @endforeach
+                            </select>
+                            @error('insurance_company') <div class="error-text">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="field">
+                            <label for="insurance">Insurance (PKR)</label>
+                            <input type="number" id="insurance" name="insurance" min="0" step="0.01" value="{{ old('insurance', $order->insurance ?? 0) }}" placeholder="e.g. 5000">
+                            @error('insurance') <div class="error-text">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="field">
+                            <label for="duty">Duty (PKR)</label>
+                            <input type="number" id="duty" name="duty" min="0" step="0.01" value="{{ old('duty', $order->duty ?? 0) }}" placeholder="e.g. 50000">
+                            @error('duty') <div class="error-text">{{ $message }}</div> @enderror
                         </div>
                         <div class="field">
                             <label for="custom_expense">Custom Expense (PKR)</label>
@@ -469,6 +515,45 @@
                             if (tName) tName.value = opt.dataset.name || '';
                             if (tPhone) tPhone.value = opt.dataset.phone || '';
                             if (tAddr) tAddr.value = opt.dataset.address || '';
+                        });
+                    }
+
+                    const customerSelect = document.getElementById('customer_id');
+                    const customerFields = {
+                        consignee_name: document.getElementById('consignee_name'),
+                        consignee_phone: document.getElementById('consignee_phone'),
+                        border_agent: document.getElementById('border_agent'),
+                    };
+                    if (customerSelect) {
+                        let prevDefaults = { consignee_name: '', consignee_phone: '', border_agent: '' };
+
+                        const readDefaults = (opt) => ({
+                            consignee_name: opt?.dataset.consigneeName || '',
+                            consignee_phone: opt?.dataset.consigneePhone || '',
+                            border_agent: opt?.dataset.borderAgent || '',
+                        });
+
+                        const applyDefaults = (newDefaults, force = false) => {
+                            Object.keys(customerFields).forEach((key) => {
+                                const input = customerFields[key];
+                                if (!input) return;
+                                const current = input.value.trim();
+                                if (force || current === '' || current === prevDefaults[key]) {
+                                    input.value = newDefaults[key] || '';
+                                }
+                            });
+                            prevDefaults = newDefaults;
+                        };
+
+                        const selectedOpt = customerSelect.options[customerSelect.selectedIndex];
+                        prevDefaults = readDefaults(selectedOpt);
+                        if (!@json($order->exists) && selectedOpt && selectedOpt.value) {
+                            applyDefaults(readDefaults(selectedOpt), true);
+                        }
+
+                        customerSelect.addEventListener('change', () => {
+                            const opt = customerSelect.options[customerSelect.selectedIndex];
+                            applyDefaults(readDefaults(opt));
                         });
                     }
                 })();

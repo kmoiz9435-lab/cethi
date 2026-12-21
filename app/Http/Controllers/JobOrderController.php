@@ -67,7 +67,52 @@ class JobOrderController extends Controller
             'shippingLines' => ShippingLine::orderBy('name')->get(),
             'investors' => Investor::orderBy('name')->get(),
             'transporters' => Transport::whereNotNull('transport_name')->orderBy('transport_name')->get(),
-        ]);
+        ] + $this->formDefaults());
+    }
+
+    private function formDefaults(): array
+    {
+        $customerDefaults = JobOrder::query()
+            ->orderByDesc('order_date')
+            ->orderByDesc('id')
+            ->get(['customer_id', 'consignee_name', 'consignee_phone', 'border_agent'])
+            ->groupBy('customer_id')
+            ->map(function ($orders) {
+                foreach ($orders as $o) {
+                    if ($o->consignee_name || $o->consignee_phone || $o->border_agent) {
+                        return [
+                            'consignee_name' => $o->consignee_name ?: '',
+                            'consignee_phone' => $o->consignee_phone ?: '',
+                            'border_agent' => $o->border_agent ?: '',
+                        ];
+                    }
+                }
+                return ['consignee_name' => '', 'consignee_phone' => '', 'border_agent' => ''];
+            });
+
+        $borderAgents = JobOrder::query()
+            ->whereNotNull('border_agent')
+            ->where('border_agent', '!=', '')
+            ->distinct()
+            ->orderBy('border_agent')
+            ->pluck('border_agent');
+
+        $insuranceCompanies = collect(['Shaheen Insurance Pvt Ltd', 'Crescent Star Insurance'])
+            ->merge(
+                JobOrder::query()
+                    ->whereNotNull('insurance_company')
+                    ->where('insurance_company', '!=', '')
+                    ->distinct()
+                    ->pluck('insurance_company')
+            )
+            ->unique()
+            ->values();
+
+        return [
+            'customerDefaults' => $customerDefaults,
+            'borderAgents' => $borderAgents,
+            'insuranceCompanies' => $insuranceCompanies,
+        ];
     }
 
     public function store(Request $request)
@@ -78,6 +123,10 @@ class JobOrderController extends Controller
         $data['qty'] = $data['qty'] ?? 1;
         $data['rate'] = $data['rate'] ?? 0;
         $data['total_amount'] = round($data['qty'] * $data['rate'], 2);
+        $data['custom_expense'] = $data['custom_expense'] ?? 0;
+        $data['assessable_value'] = $data['assessable_value'] ?? 0;
+        $data['insurance'] = $data['insurance'] ?? 0;
+        $data['duty'] = $data['duty'] ?? 0;
         $data['order_date'] = $data['order_date'] ?? now()->toDateString();
         $data['created_by'] = auth()->id();
 
@@ -106,7 +155,7 @@ class JobOrderController extends Controller
             'shippingLines' => ShippingLine::orderBy('name')->get(),
             'investors' => Investor::orderBy('name')->get(),
             'transporters' => Transport::whereNotNull('transport_name')->orderBy('transport_name')->get(),
-        ]);
+        ] + $this->formDefaults());
     }
 
     public function update(Request $request, JobOrder $jobOrder)
@@ -116,6 +165,10 @@ class JobOrderController extends Controller
         $data['qty'] = $data['qty'] ?? ($jobOrder->qty ?: 1);
         $data['rate'] = $data['rate'] ?? ($jobOrder->rate ?: 0);
         $data['total_amount'] = round($data['qty'] * $data['rate'], 2);
+        $data['custom_expense'] = $data['custom_expense'] ?? 0;
+        $data['assessable_value'] = $data['assessable_value'] ?? 0;
+        $data['insurance'] = $data['insurance'] ?? 0;
+        $data['duty'] = $data['duty'] ?? 0;
         $jobOrder->update($data);
         $this->saveStages($request, $jobOrder);
         log_activity('job_order', "Job Order {$jobOrder->order_no} updated");
@@ -264,6 +317,7 @@ class JobOrderController extends Controller
         return $request->validate([
             'customer_id' => ['required', 'exists:customers,id'],
             'consignee_name' => ['nullable', 'string', 'max:150'],
+            'consignee_phone' => ['nullable', 'string', 'max:50'],
             'border_agent' => ['nullable', 'string', 'max:150'],
             'description' => ['required', 'string', 'max:2000'],
             'bl_no' => ['nullable', 'string', 'max:100'],
@@ -281,6 +335,11 @@ class JobOrderController extends Controller
             'gd_date' => ['nullable', 'date'],
             'gd_status' => ['nullable', 'in:pending,filed,examination,scanning,cleared,hold'],
             'gd_remarks' => ['nullable', 'string', 'max:1000'],
+            'commodity' => ['nullable', 'string', 'max:255'],
+            'assessable_value' => ['nullable', 'numeric', 'min:0'],
+            'insurance' => ['nullable', 'numeric', 'min:0'],
+            'duty' => ['nullable', 'numeric', 'min:0'],
+            'insurance_company' => ['nullable', 'string', 'max:150'],
             'size' => ['nullable', 'string', 'max:20'],
             'qty' => ['nullable', 'integer', 'min:1'],
             'rate' => ['nullable', 'numeric', 'min:0'],
