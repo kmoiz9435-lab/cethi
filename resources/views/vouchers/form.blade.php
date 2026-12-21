@@ -1,12 +1,18 @@
 @extends('layouts.app')
 
-@section('title', $voucher->exists ? 'Edit ' . $voucher->typeLabel($voucher->type) : 'New ' . \App\Models\Voucher::typeLabel(old('type', $voucher->type)))
+@section('title', $voucher->exists ? 'Edit ' . $voucher->typeLabel($voucher->type) : 'New Voucher')
 
 @section('content')
+    <style>
+        .dir-option { display:inline-flex; align-items:center; gap:8px; padding:9px 14px; border:1px solid #d9e0ec; border-radius:10px; cursor:pointer; background:#fff; font-weight:600; font-size:0.875rem; }
+        .dir-option:has(input:checked) { border-color:#0f766e; background:#ecfdf5; color:#0f766e; }
+        .dir-option small { font-weight:400; color:#64748b; }
+    </style>
+
     <div class="page-head">
         <div>
-            <h2>{{ $voucher->exists ? 'Edit ' . $voucher->typeLabel($voucher->type) . ' ' . $voucher->voucher_no : 'New Voucher' }}</h2>
-            <p>Receipt voucher customer se wasooli ke liye, payment voucher kharcha ada karne ke liye.</p>
+            <h2>{{ $voucher->exists ? 'Edit ' . $voucher->typeLabel($voucher->type) . ' ' . $voucher->voucher_no : 'Create Voucher' }}</h2>
+            <p>IN = payment leni hai (paise aaye), OUT = payment deni hai (paise gaye). Account select karein jisme leni/deni hai.</p>
         </div>
         <div class="head-actions">
             <a href="{{ route('vouchers.index', ['type' => $voucher->type]) }}" class="btn btn-outline">Back</a>
@@ -18,26 +24,33 @@
             <form method="POST" action="{{ $voucher->exists ? route('vouchers.update', $voucher) : route('vouchers.store') }}">
                 @csrf
                 @if($voucher->exists) @method('PUT') @endif
-                <div class="form-grid cols-3">
-                    <div class="field">
-                        <label for="type">Voucher Type <span class="req">*</span></label>
-                        <select id="type" name="type" required>
-                            @foreach($types as $key => $label)
-                                <option value="{{ $key }}" @selected(old('type', $voucher->type) === $key)>{{ $label }}</option>
-                            @endforeach
-                        </select>
+
+                <div class="field" style="margin-bottom:16px;">
+                    <label>Voucher Direction <span class="req">*</span></label>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <label class="dir-option">
+                            <input type="radio" name="type" value="receipt" @checked(old('type', $voucher->type) === 'receipt') required>
+                            <span>IN &mdash; Receipt <small>(leni hai)</small></span>
+                        </label>
+                        <label class="dir-option">
+                            <input type="radio" name="type" value="payment" @checked(old('type', $voucher->type) === 'payment')>
+                            <span>OUT &mdash; Payment <small>(deni hai)</small></span>
+                        </label>
+                        <label class="dir-option">
+                            <input type="radio" name="type" value="journal" @checked(old('type', $voucher->type) === 'journal')>
+                            <span>Journal <small>(adjustment)</small></span>
+                        </label>
                     </div>
+                </div>
+
+                <div class="form-grid cols-3">
                     <div class="field">
                         <label for="voucher_date">Voucher Date <span class="req">*</span></label>
                         <input type="date" id="voucher_date" name="voucher_date" required value="{{ old('voucher_date', $voucher->voucher_date ? \Illuminate\Support\Carbon::parse($voucher->voucher_date)->toDateString() : now()->toDateString()) }}">
                     </div>
                     <div class="field">
                         <label for="amount">Amount (PKR) <span class="req">*</span></label>
-                        <input type="number" id="amount" name="amount" min="0.01" step="0.01" required value="{{ old('amount', $voucher->amount) }}">
-                    </div>
-                    <div class="field col-2">
-                        <label for="party"><span id="partyLabel">{{ $voucher->isReceipt() ? 'Received From' : 'Paid To' }}</span> <span class="req">*</span></label>
-                        <input type="text" id="party" name="party" required value="{{ old('party', $voucher->party) }}" placeholder="Party ka naam (customer / vendor / shipping line...)">
+                        <input type="number" id="amount" name="amount" min="0.01" step="0.01" required value="{{ old('amount', $voucher->amount) }}" placeholder="e.g. 25000">
                     </div>
                     <div class="field">
                         <label for="payment_method">Payment Method <span class="req">*</span></label>
@@ -46,6 +59,23 @@
                                 <option value="{{ $m }}" @selected(old('payment_method', $voucher->payment_method ?? 'Cash') === $m)>{{ $m }}</option>
                             @endforeach
                         </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="account_id"><span id="accountLabel">Receive In Account</span></label>
+                        <select id="account_id" name="account_id">
+                            <option value="">-- Select Account --</option>
+                            @foreach($accounts as $a)
+                                <option value="{{ $a->id }}" @selected(old('account_id', $voucher->account_id) == $a->id)>{{ $a->code }} – {{ $a->title }}@if($a->category) ({{ $a->category->name }})@endif</option>
+                            @endforeach
+                        </select>
+                        @if($accounts->isEmpty())
+                            <div class="muted small">Abhi koi account nahi bana. Pehle <a class="link" href="{{ route('accounts.index') }}">Chart of Accounts</a> me account add karein.</div>
+                        @endif
+                    </div>
+                    <div class="field">
+                        <label for="party"><span id="partyLabel">Received From</span> <span class="req">*</span></label>
+                        <input type="text" id="party" name="party" required value="{{ old('party', $voucher->party) }}" placeholder="Jis se leni / jis ko deni hai">
                     </div>
                     <div class="field">
                         <label for="customer_id">Customer (optional)</label>
@@ -56,6 +86,16 @@
                             @endforeach
                         </select>
                     </div>
+                    <div class="field">
+                        <label for="investor_id">Investor (optional)</label>
+                        <select id="investor_id" name="investor_id">
+                            <option value="">-- No Investor --</option>
+                            @foreach($investors as $inv)
+                                <option value="{{ $inv->id }}" @selected(old('investor_id', $voucher->investor_id) == $inv->id)>{{ $inv->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
                     <div class="field">
                         <label for="job_order_id">Job Order (optional)</label>
                         <select id="job_order_id" name="job_order_id">
@@ -69,10 +109,11 @@
                         <label for="reference">Reference / Cheque No. (optional)</label>
                         <input type="text" id="reference" name="reference" value="{{ old('reference', $voucher->reference) }}" placeholder="Cheque no, bank ref, receipt no...">
                     </div>
-                    <div class="field col-2">
+                    <div class="field">
                         <label for="description">Description</label>
-                        <input type="text" id="description" name="description" value="{{ old('description', $voucher->description) }}" placeholder="e.g. Bill settlement against JO-0021 / Port Qasim charges">
+                        <input type="text" id="description" name="description" value="{{ old('description', $voucher->description) }}" placeholder="e.g. Bill settlement against JO-0021">
                     </div>
+
                     <div class="field col-3">
                         <label for="remarks">Remarks</label>
                         <input type="text" id="remarks" name="remarks" value="{{ old('remarks', $voucher->remarks) }}">
@@ -88,16 +129,25 @@
 
     <script>
         (function () {
-            const type = document.getElementById('type');
+            const types = document.querySelectorAll('input[name="type"]');
             const partyLabel = document.getElementById('partyLabel');
+            const accountLabel = document.getElementById('accountLabel');
             const party = document.getElementById('party');
             const customer = document.getElementById('customer_id');
             const order = document.getElementById('job_order_id');
 
-            function syncType() {
-                partyLabel.textContent = type.value === 'payment' ? 'Paid To' : 'Received From';
+            function currentType() {
+                const checked = document.querySelector('input[name="type"]:checked');
+                return checked ? checked.value : 'receipt';
             }
-            type.addEventListener('change', syncType);
+
+            function syncType() {
+                const type = currentType();
+                partyLabel.textContent = type === 'payment' ? 'Paid To' : (type === 'journal' ? 'Account / Party' : 'Received From');
+                accountLabel.textContent = type === 'payment' ? 'Pay From Account' : (type === 'journal' ? 'Account (Journal)' : 'Receive In Account');
+                party.placeholder = type === 'payment' ? 'Jis ko deni hai (vendor / staff / shipping line...)' : 'Jis se leni hai (customer / party...)';
+            }
+            types.forEach(t => t.addEventListener('change', syncType));
             syncType();
 
             order.addEventListener('change', function () {
@@ -110,6 +160,14 @@
 
             customer.addEventListener('change', function () {
                 const opt = customer.options[customer.selectedIndex];
+                if (opt && opt.value && !party.value.trim()) {
+                    party.value = opt.textContent.trim();
+                }
+            });
+
+            const investor = document.getElementById('investor_id');
+            investor?.addEventListener('change', function () {
+                const opt = investor.options[investor.selectedIndex];
                 if (opt && opt.value && !party.value.trim()) {
                     party.value = opt.textContent.trim();
                 }

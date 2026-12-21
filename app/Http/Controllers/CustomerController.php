@@ -49,10 +49,26 @@ class CustomerController extends Controller
     public function show(Customer $customer)
     {
         $customer->load(['jobOrders' => fn ($q) => $q->orderByDesc('order_date')->orderByDesc('id'),
-            'payments' => fn ($q) => $q->with('jobOrder')->orderByDesc('payment_date')->orderByDesc('id')]);
+            'payments' => fn ($q) => $q->with('jobOrder')->orderByDesc('payment_date')->orderByDesc('id'),
+            'vouchers' => fn ($q) => $q->with('jobOrder')->orderByDesc('voucher_date')->orderByDesc('id')]);
         $orders = JobOrder::where('customer_id', $customer->id)->orderByDesc('id')->get();
 
         return view('customers.show', compact('customer', 'orders'));
+    }
+
+    public function print(Customer $customer)
+    {
+        $customer->load([
+            'jobOrders' => fn ($q) => $q->orderBy('order_date')->orderBy('id'),
+            'payments' => fn ($q) => $q->with('jobOrder')->orderBy('payment_date')->orderBy('id'),
+            'vouchers' => fn ($q) => $q->with('jobOrder')->orderBy('voucher_date')->orderBy('id'),
+        ]);
+
+        $billed = $customer->totalBilled();
+        $received = $customer->totalReceived();
+        $balance = $billed - $received;
+
+        return view('customers.print', compact('customer', 'billed', 'received', 'balance'));
     }
 
     public function edit(Customer $customer)

@@ -10,6 +10,38 @@ class StaffController extends Controller
 {
     public function index(Request $request)
     {
+        $staff = $this->filteredQuery($request)->orderBy('name')->paginate(10)->withQueryString();
+        $activeCount = Staff::where('is_active', true)->count();
+        $monthlySalary = (float) Staff::where('is_active', true)->sum('salary');
+
+        return view('staff.index', compact('staff', 'activeCount', 'monthlySalary'));
+    }
+
+    public function print(Request $request)
+    {
+        $staff = $this->filteredQuery($request)->orderBy('name')->get();
+
+        return view('staff.print', [
+            'staff' => $staff,
+            'activeCount' => Staff::where('is_active', true)->count(),
+            'monthlySalary' => (float) Staff::where('is_active', true)->sum('salary'),
+        ]);
+    }
+
+    public function printStatement(Staff $staff)
+    {
+        $staff->load(['payments' => fn ($q) => $q->orderByDesc('pay_date')->orderByDesc('id')]);
+        $totals = [
+            'salary' => (float) $staff->payments->where('type', 'salary')->sum('amount'),
+            'advance' => (float) $staff->payments->where('type', 'advance')->sum('amount'),
+            'bonus' => (float) $staff->payments->where('type', 'bonus')->sum('amount'),
+        ];
+
+        return view('staff.print_statement', ['member' => $staff, 'totals' => $totals]);
+    }
+
+    private function filteredQuery(Request $request)
+    {
         $query = Staff::query()
             ->withSum(['payments as salary_paid' => fn ($q) => $q->where('type', 'salary')], 'amount')
             ->withSum(['payments as advance_paid' => fn ($q) => $q->where('type', 'advance')], 'amount')
@@ -25,11 +57,7 @@ class StaffController extends Controller
             });
         }
 
-        $staff = $query->orderBy('name')->paginate(10)->withQueryString();
-        $activeCount = Staff::where('is_active', true)->count();
-        $monthlySalary = (float) Staff::where('is_active', true)->sum('salary');
-
-        return view('staff.index', compact('staff', 'activeCount', 'monthlySalary'));
+        return $query;
     }
 
     public function create()

@@ -11,25 +11,7 @@ class ExpenseController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Expense::with(['jobOrder.customer', 'vehicle']);
-
-        if ($request->filled('q')) {
-            $q = trim($request->q);
-            $query->where(function ($w) use ($q) {
-                $w->where('expense_no', 'like', "%{$q}%")
-                    ->orWhere('description', 'like', "%{$q}%")
-                    ->orWhere('category', 'like', "%{$q}%");
-            });
-        }
-        if ($request->filled('category')) {
-            $query->where('category', $request->category);
-        }
-        if ($request->filled('from')) {
-            $query->whereDate('expense_date', '>=', $request->from);
-        }
-        if ($request->filled('to')) {
-            $query->whereDate('expense_date', '<=', $request->to);
-        }
+        $query = $this->filteredQuery($request);
 
         $filteredTotal = (float) (clone $query)->sum('amount');
         $expenses = $query->orderByDesc('expense_date')->orderByDesc('id')->paginate(10)->withQueryString();
@@ -37,6 +19,24 @@ class ExpenseController extends Controller
         $grandTotal = (float) Expense::sum('amount');
 
         return view('expenses.index', compact('expenses', 'categories', 'filteredTotal', 'grandTotal'));
+    }
+
+    public function print(Request $request)
+    {
+        $expenses = $this->filteredQuery($request)->orderByDesc('expense_date')->orderByDesc('id')->get();
+
+        return view('expenses.print', [
+            'expenses' => $expenses,
+            'total' => (float) $expenses->sum('amount'),
+            'filters' => $request->only(['q', 'category', 'from', 'to']),
+        ]);
+    }
+
+    public function printOne(Expense $expense)
+    {
+        $expense->load(['jobOrder.customer', 'vehicle']);
+
+        return view('expenses.print_one', ['expense' => $expense]);
     }
 
     public function create(Request $request)
@@ -79,6 +79,31 @@ class ExpenseController extends Controller
         log_activity('expense', "Expense {$no} deleted");
 
         return redirect()->route('expenses.index')->with('success', "Expense {$no} delete ho gaya.");
+    }
+
+    private function filteredQuery(Request $request)
+    {
+        $query = Expense::with(['jobOrder.customer', 'vehicle']);
+
+        if ($request->filled('q')) {
+            $q = trim($request->q);
+            $query->where(function ($w) use ($q) {
+                $w->where('expense_no', 'like', "%{$q}%")
+                    ->orWhere('description', 'like', "%{$q}%")
+                    ->orWhere('category', 'like', "%{$q}%");
+            });
+        }
+        if ($request->filled('category')) {
+            $query->where('category', $request->category);
+        }
+        if ($request->filled('from')) {
+            $query->whereDate('expense_date', '>=', $request->from);
+        }
+        if ($request->filled('to')) {
+            $query->whereDate('expense_date', '<=', $request->to);
+        }
+
+        return $query;
     }
 
     private function formData(Expense $expense): array

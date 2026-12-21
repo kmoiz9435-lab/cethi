@@ -291,4 +291,43 @@
             </div>
         </div>
     </div>
+    <div class="card">
+        <div class="card-head">
+            <div class="card-title">@include('partials.icon', ['name' => 'money']) Linked Vouchers</div>
+            @if(auth()->user()->canEdit())
+                <div style="display:flex;gap:6px">
+                    <a href="{{ route('vouchers.create', ['type' => 'receipt', 'job_order_id' => $order->id, 'customer_id' => $order->customer_id, 'party' => $order->customer->name ?? '']) }}" class="btn btn-outline btn-sm">+ Receipt</a>
+                    <a href="{{ route('vouchers.create', ['type' => 'payment', 'job_order_id' => $order->id]) }}" class="btn btn-outline btn-sm">+ Payment</a>
+                </div>
+            @endif
+        </div>
+        <div class="card-body p0">
+            <div class="table-wrap">
+                <table class="tbl">
+                    <thead><tr><th>Voucher No.</th><th>Type</th><th>Date</th><th>Party</th><th>Method / Ref</th><th class="text-end">Amount</th><th class="text-end">Action</th></tr></thead>
+                    <tbody>
+                    @forelse($order->vouchers as $voucher)
+                        <tr>
+                            <td class="strong">{{ $voucher->voucher_no }}</td>
+                            <td>
+                                @if($voucher->isReceipt())
+                                    <span class="badge" style="background:var(--green-bg);color:var(--green);">Receipt</span>
+                                @else
+                                    <span class="badge" style="background:var(--red-bg);color:var(--red);">Payment</span>
+                                @endif
+                            </td>
+                            <td class="nowrap">{{ fmt_date($voucher->voucher_date) }}</td>
+                            <td>{{ $voucher->party }}</td>
+                            <td>{{ $voucher->payment_method }}{{ $voucher->reference ? ' · ' . $voucher->reference : '' }}</td>
+                            <td class="text-end num strong">{{ pkr($voucher->amount) }}</td>
+                            <td class="text-end"><a class="btn btn-outline btn-icon btn-sm" href="{{ route('vouchers.print', $voucher) }}" target="_blank" title="Print">@include('partials.icon', ['name' => 'print'])</a></td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="7" class="empty-row">Is order ke liye koi voucher nahi.</td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 @endsection

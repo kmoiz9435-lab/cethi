@@ -4,11 +4,33 @@ namespace App\Http\Controllers;
 
 use App\Models\Investor;
 use App\Models\InvestorTransaction;
+use App\Models\Voucher;
 use Illuminate\Http\Request;
-
 class InvestorController extends Controller
 {
     public function index(Request $request)
+    {
+        $investors = $this->filteredQuery($request)->orderBy('name')->paginate(10)->withQueryString();
+        $totals = $this->overallTotals();
+
+        return view('investors.index', compact('investors', 'totals'));
+    }
+
+    public function print(Request $request)
+    {
+        $investors = $this->filteredQuery($request)->orderBy('name')->get();
+
+        return view('investors.print', ['investors' => $investors, 'totals' => $this->overallTotals()]);
+    }
+
+    public function printStatement(Investor $investor)
+    {
+        [$entries, $totals] = $this->ledger($investor);
+
+        return view('investors.print_statement', compact('investor', 'totals', 'entries'));
+    }
+
+    private function filteredQuery(Request $request)
     {
         $query = Investor::query()
             ->withSum(['transactions as invested' => fn ($q) => $q->where('type', 'investment')], 'amount')
@@ -22,14 +44,16 @@ class InvestorController extends Controller
             });
         }
 
-        $investors = $query->orderBy('name')->paginate(10)->withQueryString();
-        $totals = [
+        return $query;
+    }
+
+    private function overallTotals(): array
+    {
+        return [
             'invested' => (float) InvestorTransaction::where('type', 'investment')->sum('amount'),
             'profit' => (float) InvestorTransaction::where('type', 'profit')->sum('amount'),
             'withdrawn' => (float) InvestorTransaction::where('type', 'withdrawal')->sum('amount'),
         ];
-
-        return view('investors.index', compact('investors', 'totals'));
     }
 
     public function create()
@@ -47,14 +71,74 @@ class InvestorController extends Controller
 
     public function show(Investor $investor)
     {
-        $investor->load(['transactions' => fn ($q) => $q->orderByDesc('txn_date')->orderByDesc('id')]);
+        [$entries, $totals] = $this->ledger($investor);
+
+        return view('investors.show', compact('investor', 'totals', 'entries'));
+    }
+
+    private function ledger(Investor $investor): array
+    {
+        $investor->load([
+            'transactions' => fn ($q) => $q->orderBy('txn_date')->orderBy('id'),
+            'vouchers' => fn ($q) => $q->with('account')->orderBy('voucher_date')->orderBy('id'),
+        ]);
+
         $totals = [
             'invested' => $investor->totalByType('investment'),
             'profit' => $investor->totalByType('profit'),
             'withdrawn' => $investor->totalByType('withdrawal'),
         ];
 
-        return view('investors.show', compact('investor', 'totals'));
+        $entries = collect();
+
+        foreach ($investor->transactions as $txn) {
+            $entries->push([
+                'date' => $txn->txn_date,
+                'particulars' => status_label($txn->type) . ($txn->notes ? ' – ' . $txn->notes : ''),
+                'doc' => 'TXN-' . $txn->id,
+                'investment' => $txn->type === 'investment' ? (float) $txn->amount : 0.0,
+                'returned' => $txn->type === 'withdrawal' ? (float) $txn->amount : 0.0,
+                'profit' => $txn->type === 'profit' ? (float) $txn->amount : 0.0,
+                'url' => null,
+            ]);
+        }
+
+        foreach ($investor->vouchers as $voucher) {
+            $entries->push([
+                'date' => $voucher->voucher_date,
+                'particulars' => Voucher::typeLabel($voucher->type)
+                    . ($voucher->account ? ' – ' . $voucher->account->title : '')
+                    . ($voucher->description ? ' – ' . $voucher->description : ''),
+                'doc' => $voucher->voucher_no,
+                'investment' => in_array($voucher->type, ['receipt', 'journal'], true) ? (float) $voucher->amount : 0.0,
+                'returned' => $voucher->type === 'payment' ? (float) $voucher->amount : 0.0,
+                'profit' => 0.0,
+                'url' => route('vouchers.print', $voucher),
+            ]);
+        }
+
+        $entries = $entries->sortBy(fn ($e) => \Illuminate\Support\Carbon::parse($e['date'])->toDateString())->values();
+
+        $balance = 0.0;
+        $ledgerIn = 0.0;
+        $ledgerOut = 0.0;
+        $ledgerProfit = 0.0;
+        $entries = $entries->map(function ($entry) use (&$balance, &$ledgerIn, &$ledgerOut, &$ledgerProfit) {
+            $ledgerIn += $entry['investment'];
+            $ledgerOut += $entry['returned'];
+            $ledgerProfit += $entry['profit'];
+            $balance += $entry['investment'] - $entry['returned'];
+            $entry['balance'] = $balance;
+
+            return $entry;
+        });
+
+        $totals['ledger_in'] = $ledgerIn;
+        $totals['returned'] = $ledgerOut;
+        $totals['profit_paid'] = $ledgerProfit;
+        $totals['balance'] = $balance;
+
+        return [$entries, $totals];
     }
 
     public function edit(Investor $investor)

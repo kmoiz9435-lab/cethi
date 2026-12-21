@@ -17,6 +17,26 @@ class JobOrderController extends Controller
 {
     public function index(Request $request)
     {
+        $orders = $this->filteredQuery($request)->orderByDesc('order_date')->orderByDesc('id')->paginate(10)->withQueryString();
+        $counts = JobOrder::statusCounts();
+        $total = JobOrder::count();
+
+        return view('job_orders.index', compact('orders', 'counts', 'total'));
+    }
+
+    public function printList(Request $request)
+    {
+        $orders = $this->filteredQuery($request)->orderByDesc('order_date')->orderByDesc('id')->get();
+
+        return view('job_orders.print_list', [
+            'orders' => $orders,
+            'totalAmount' => (float) $orders->sum('total_amount'),
+            'filters' => $request->only(['q', 'status']),
+        ]);
+    }
+
+    private function filteredQuery(Request $request)
+    {
         $query = JobOrder::with('customer');
 
         if ($request->filled('q')) {
@@ -31,11 +51,7 @@ class JobOrderController extends Controller
             $query->where('status', $request->status);
         }
 
-        $orders = $query->orderByDesc('order_date')->orderByDesc('id')->paginate(10)->withQueryString();
-        $counts = JobOrder::statusCounts();
-        $total = JobOrder::count();
-
-        return view('job_orders.index', compact('orders', 'counts', 'total'));
+        return $query;
     }
 
     public function create(Request $request)
@@ -74,7 +90,7 @@ class JobOrderController extends Controller
 
     public function show(JobOrder $jobOrder)
     {
-        $jobOrder->load(['customer', 'deposits.shippingLine', 'transports.vehicle', 'portEntries.shippingLine', 'expenses', 'payments']);
+        $jobOrder->load(['customer', 'deposits.shippingLine', 'transports.vehicle', 'portEntries.shippingLine', 'expenses', 'payments', 'vouchers']);
         return view('job_orders.show', ['order' => $jobOrder]);
     }
 

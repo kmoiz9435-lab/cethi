@@ -5,13 +5,15 @@
 @section('content')
     <div class="page-head">
         <div>
-            <h2>Payment &amp; Receipt Vouchers</h2>
-            <p>Customer se wasooli (Receipt Voucher) aur kharchon ki adayegi (Payment Voucher) ka record.</p>
+            <h2>{{ request('type') ? \App\Models\Voucher::typeLabel(request('type')) . 's' : 'All Vouchers' }}</h2>
+            <p>Sab vouchers ek jagah: Receipt, Payment aur Journal vouchers.</p>
         </div>
         <div class="head-actions">
+            <a href="{{ route('vouchers.print-list', request()->query()) }}" target="_blank" class="btn btn-outline">@include('partials.icon', ['name' => 'print']) Print / PDF</a>
             @if(auth()->user()->canEdit())
-                <a href="{{ route('vouchers.create', ['type' => 'payment']) }}" class="btn btn-dark">@include('partials.icon', ['name' => 'plus']) New Payment Voucher</a>
-                <a href="{{ route('vouchers.create', ['type' => 'receipt']) }}" class="btn btn-primary">@include('partials.icon', ['name' => 'plus']) New Receipt Voucher</a>
+                <a href="{{ route('vouchers.create', ['type' => 'journal']) }}" class="btn btn-outline">@include('partials.icon', ['name' => 'plus']) New Journal</a>
+                <a href="{{ route('vouchers.create', ['type' => 'payment']) }}" class="btn btn-dark">@include('partials.icon', ['name' => 'plus']) New Payment</a>
+                <a href="{{ route('vouchers.create', ['type' => 'receipt']) }}" class="btn btn-primary">@include('partials.icon', ['name' => 'plus']) New Receipt</a>
             @endif
         </div>
     </div>
@@ -26,6 +28,11 @@
             <div class="label">Total Payment Vouchers</div>
             <div class="value v-red">{{ pkr($paymentTotal) }}</div>
             <div class="sub">{{ $paymentCount }} voucher(s)</div>
+        </div>
+        <div class="stat">
+            <div class="label">Total Journal Vouchers</div>
+            <div class="value v-purple">{{ pkr($journalTotal) }}</div>
+            <div class="sub">{{ $journalCount }} voucher(s)</div>
         </div>
         <div class="stat">
             <div class="label">Filtered Total</div>
@@ -47,6 +54,7 @@
                         <option value="">All Types</option>
                         <option value="receipt" @selected(request('type') === 'receipt')>Receipt Voucher</option>
                         <option value="payment" @selected(request('type') === 'payment')>Payment Voucher</option>
+                        <option value="journal" @selected(request('type') === 'journal')>Journal Voucher</option>
                     </select>
                 </div>
                 <div class="field">
@@ -74,6 +82,7 @@
                         <th>Date</th>
                         <th>Party</th>
                         <th>Job Order</th>
+                        <th>Account</th>
                         <th>Method / Ref</th>
                         <th>Description</th>
                         <th class="text-end">Amount</th>
@@ -88,14 +97,16 @@
                             <td>
                                 @if($voucher->isReceipt())
                                     <span class="badge" style="background:var(--green-bg);color:var(--green);">Receipt</span>
-                                @else
+                                @elseif($voucher->type === 'payment')
                                     <span class="badge" style="background:var(--red-bg);color:var(--red);">Payment</span>
+                                @else
+                                    <span class="badge" style="background:var(--purple-bg);color:var(--purple);">Journal</span>
                                 @endif
                             </td>
                             <td class="nowrap">{{ fmt_date($voucher->voucher_date) }}</td>
                             <td>
                                 <span class="strong">{{ $voucher->party }}</span>
-                                <div class="muted small">{{ $voucher->isReceipt() ? 'Received From' : 'Paid To' }}</div>
+                                <div class="muted small">{{ $voucher->partyLabel() }}</div>
                             </td>
                             <td>
                                 @if($voucher->jobOrder)
@@ -104,6 +115,7 @@
                                     -
                                 @endif
                             </td>
+                            <td>{{ $voucher->account->title ?? '-' }}</td>
                             <td class="nowrap">
                                 {{ $voucher->payment_method }}
                                 @if($voucher->reference)
@@ -126,7 +138,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="10" class="empty-row">Koi voucher nahi mila.</td></tr>
+                        <tr><td colspan="11" class="empty-row">Koi voucher nahi mila.</td></tr>
                     @endforelse
                     </tbody>
                 </table>

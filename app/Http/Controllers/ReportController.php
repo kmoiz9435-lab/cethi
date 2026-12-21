@@ -8,6 +8,7 @@ use App\Models\Investor;
 use App\Models\JobOrder;
 use App\Models\SecurityDeposit;
 use App\Models\Staff;
+use App\Models\Voucher;
 use Illuminate\Http\Request;
 
 class ReportController extends Controller
@@ -66,7 +67,63 @@ class ReportController extends Controller
                 });
             }
             $customers = $custQuery->get();
-            $data = compact('customers');
+
+            $ledgerCustomer = null;
+            $ledgerEntries = collect();
+            $ledgerTotals = ['totalDebit' => 0.0, 'totalCredit' => 0.0, 'balance' => 0.0];
+
+            if ($request->filled('customer_id')) {
+                $ledgerCustomer = Customer::find($request->customer_id);
+            }
+
+            if ($ledgerCustomer) {
+                $entries = collect();
+
+                foreach ($ledgerCustomer->jobOrders()->orderBy('order_date')->orderBy('id')->get() as $order) {
+                    $entries->push([
+                        'date' => $order->order_date,
+                        'doc' => $order->order_no,
+                        'particulars' => 'Job Order – ' . \Illuminate\Support\Str::limit($order->description, 60),
+                        'debit' => $order->status === 'cancelled' ? 0.0 : (float) $order->total_amount,
+                        'credit' => 0.0,
+                    ]);
+                }
+
+                foreach ($ledgerCustomer->payments()->with('jobOrder')->orderBy('payment_date')->orderBy('id')->get() as $payment) {
+                    $entries->push([
+                        'date' => $payment->payment_date,
+                        'doc' => $payment->jobOrder->order_no ?? 'Payment',
+                        'particulars' => 'Payment Received – ' . $payment->method . ($payment->reference ? ' – ' . $payment->reference : ''),
+                        'debit' => 0.0,
+                        'credit' => (float) $payment->amount,
+                    ]);
+                }
+
+                foreach (Voucher::where('customer_id', $ledgerCustomer->id)->orderBy('voucher_date')->orderBy('id')->get() as $voucher) {
+                    $entries->push([
+                        'date' => $voucher->voucher_date,
+                        'doc' => $voucher->voucher_no,
+                        'particulars' => Voucher::typeLabel($voucher->type) . ($voucher->description ? ' – ' . $voucher->description : ''),
+                        'debit' => $voucher->type === 'payment' ? (float) $voucher->amount : 0.0,
+                        'credit' => $voucher->type === 'receipt' ? (float) $voucher->amount : 0.0,
+                    ]);
+                }
+
+                $balance = 0.0;
+                $totalDebit = 0.0;
+                $totalCredit = 0.0;
+                $ledgerEntries = $entries->sortBy('date')->values()->map(function ($entry) use (&$balance, &$totalDebit, &$totalCredit) {
+                    $totalDebit += $entry['debit'];
+                    $totalCredit += $entry['credit'];
+                    $balance += $entry['debit'] - $entry['credit'];
+                    $entry['balance'] = $balance;
+
+                    return $entry;
+                });
+                $ledgerTotals = ['totalDebit' => $totalDebit, 'totalCredit' => $totalCredit, 'balance' => $balance];
+            }
+
+            $data = compact('customers', 'ledgerCustomer', 'ledgerEntries', 'ledgerTotals');
         }
 
         if ($tab === 'jobs') {

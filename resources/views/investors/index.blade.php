@@ -9,6 +9,7 @@
             <p>Investors ka paisa, profit share aur withdrawals ka record.</p>
         </div>
         <div class="head-actions">
+            <a href="{{ route('investors.print', request()->query()) }}" target="_blank" class="btn btn-outline">@include('partials.icon', ['name' => 'print']) Print / PDF</a>
             @if(auth()->user()->canEdit())
                 <a href="{{ route('investors.create') }}" class="btn btn-primary">@include('partials.icon', ['name' => 'plus']) New Investor</a>
             @endif
@@ -63,6 +64,7 @@
                             <td class="text-end num strong">{{ pkr($net) }}</td>
                             <td>
                                 <div class="row-actions" style="justify-content:flex-end">
+                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('investors.print-statement', $inv) }}" target="_blank" title="Print / PDF">@include('partials.icon', ['name' => 'print'])</a>
                                     <a class="btn btn-outline btn-icon btn-sm" href="{{ route('investors.show', $inv) }}" title="View">@include('partials.icon', ['name' => 'eye'])</a>
                                     @if(auth()->user()->canEdit())
                                         <a class="btn btn-outline btn-icon btn-sm" href="{{ route('investors.edit', $inv) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>

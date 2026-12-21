@@ -8,9 +8,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Voucher extends Model
 {
     protected $fillable = [
-        'voucher_no', 'type', 'voucher_date', 'party', 'customer_id', 'job_order_id',
+        'voucher_no', 'type', 'voucher_date', 'party', 'customer_id', 'job_order_id', 'account_id', 'investor_id',
         'amount', 'payment_method', 'reference', 'description', 'remarks', 'created_by',
     ];
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
+    }
+
+    public function investor(): BelongsTo
+    {
+        return $this->belongsTo(Investor::class);
+    }
 
     public function customer(): BelongsTo
     {
@@ -32,6 +42,7 @@ class Voucher extends Model
         return [
             'receipt' => 'Receipt Voucher',
             'payment' => 'Payment Voucher',
+            'journal' => 'Journal Voucher',
         ];
     }
 
@@ -50,8 +61,26 @@ class Voucher extends Model
         return $this->type === 'receipt';
     }
 
+    public function isPayment(): bool
+    {
+        return $this->type === 'payment';
+    }
+
+    public function directionLabel(): string
+    {
+        return match ($this->type) {
+            'receipt' => 'IN (Received)',
+            'payment' => 'OUT (Paid)',
+            default => 'Journal',
+        };
+    }
+
     public function partyLabel(): string
     {
-        return $this->isReceipt() ? 'Received From' : 'Paid To';
+        return match ($this->type) {
+            'receipt' => 'Received From',
+            'payment' => 'Paid To',
+            default => 'Account / Party',
+        };
     }
 }

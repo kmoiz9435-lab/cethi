@@ -16,6 +16,7 @@
         </div>
         <div class="head-actions">
             <a href="{{ route('customers.index') }}" class="btn btn-outline">Back</a>
+            <a href="{{ route('customers.print', $customer) }}" target="_blank" class="btn btn-outline">@include('partials.icon', ['name' => 'print']) Print / PDF</a>
             @if(auth()->user()->canEdit())
                 <a href="{{ route('job-orders.create', ['customer_id' => $customer->id]) }}" class="btn btn-primary">@include('partials.icon', ['name' => 'plus']) New Job Order</a>
                 <a href="{{ route('customers.edit', $customer) }}" class="btn btn-outline">@include('partials.icon', ['name' => 'edit']) Edit</a>
@@ -58,6 +59,55 @@
                             </tr>
                         @empty
                             <tr><td colspan="8" class="empty-row">Is customer ka koi job order nahi.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="two-col">
+        <div class="card" style="grid-column: 1 / -1">
+            <div class="card-head">
+                <div class="card-title">@include('partials.icon', ['name' => 'money']) Vouchers</div>
+                @if(auth()->user()->canEdit())
+                    <div style="display:flex;gap:6px">
+                        <a href="{{ route('vouchers.create', ['type' => 'receipt', 'customer_id' => $customer->id, 'party' => $customer->name]) }}" class="btn btn-outline btn-sm">+ Receipt Voucher</a>
+                        <a href="{{ route('vouchers.create', ['type' => 'payment', 'customer_id' => $customer->id, 'party' => $customer->name]) }}" class="btn btn-outline btn-sm">+ Payment Voucher</a>
+                    </div>
+                @endif
+            </div>
+            <div class="card-body p0">
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead><tr><th>Voucher No.</th><th>Type</th><th>Date</th><th>Party</th><th>Job Order</th><th>Method / Ref</th><th class="text-end">Amount</th><th class="text-end">Action</th></tr></thead>
+                        <tbody>
+                        @forelse($customer->vouchers as $voucher)
+                            <tr>
+                                <td class="strong">{{ $voucher->voucher_no }}</td>
+                                <td>
+                                    @if($voucher->isReceipt())
+                                        <span class="badge" style="background:var(--green-bg);color:var(--green);">Receipt</span>
+                                    @else
+                                        <span class="badge" style="background:var(--red-bg);color:var(--red);">Payment</span>
+                                    @endif
+                                </td>
+                                <td class="nowrap">{{ fmt_date($voucher->voucher_date) }}</td>
+                                <td>{{ $voucher->party }}</td>
+                                <td>
+                                    @if($voucher->jobOrder)
+                                        <a class="link" href="{{ route('job-orders.show', $voucher->jobOrder) }}">{{ $voucher->jobOrder->order_no }}</a>
+                                    @else
+                                        -
+                                    @endif
+                                </td>
+                                <td>{{ $voucher->payment_method }}{{ $voucher->reference ? ' · ' . $voucher->reference : '' }}</td>
+                                <td class="text-end num strong">{{ pkr($voucher->amount) }}</td>
+                                <td class="text-end"><a class="btn btn-outline btn-icon btn-sm" href="{{ route('vouchers.print', $voucher) }}" target="_blank" title="Print">@include('partials.icon', ['name' => 'print'])</a></td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="8" class="empty-row">Is customer ke koi voucher nahi.</td></tr>
                         @endforelse
                         </tbody>
                     </table>

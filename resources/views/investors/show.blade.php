@@ -3,7 +3,7 @@
 @section('title', 'Investor ' . $investor->name)
 
 @section('content')
-    @php $net = $totals['invested'] - $totals['withdrawn']; @endphp
+    @php $net = $totals['balance'] ?? ($totals['invested'] - $totals['withdrawn']); @endphp
     <div class="page-head">
         <div>
             <h2>{{ $investor->name }}</h2>
@@ -11,6 +11,10 @@
         </div>
         <div class="head-actions">
             <a href="{{ route('investors.index') }}" class="btn btn-outline">Back</a>
+            <a href="{{ route('investors.print-statement', $investor) }}" target="_blank" class="btn btn-outline">@include('partials.icon', ['name' => 'print']) Print / PDF</a>
+            @if(auth()->user()->canEdit() && $net > 0)
+                <a href="{{ route('vouchers.create', ['type' => 'payment', 'investor_id' => $investor->id, 'party' => $investor->name, 'amount' => $net]) }}" class="btn btn-dark">@include('partials.icon', ['name' => 'wallet-out']) Return Money</a>
+            @endif
             @if(auth()->user()->canEdit())
                 <a href="{{ route('investors.edit', $investor) }}" class="btn btn-primary">@include('partials.icon', ['name' => 'edit']) Edit</a>
                 <form class="inline" method="POST" action="{{ route('investors.destroy', $investor) }}" data-confirm="Investor {{ $investor->name }} aur saari transactions delete karni hain?">
@@ -25,7 +29,64 @@
         <div class="stat"><div class="label">Total Invested</div><div class="value v-blue">{{ pkr($totals['invested']) }}</div></div>
         <div class="stat"><div class="label">Profit Paid</div><div class="value v-gold">{{ pkr($totals['profit']) }}</div></div>
         <div class="stat"><div class="label">Withdrawn</div><div class="value v-red">{{ pkr($totals['withdrawn']) }}</div></div>
-        <div class="stat"><div class="label">Net Capital</div><div class="value">{{ pkr($net) }}</div><div class="sub">Invested − Withdrawn</div></div>
+        <div class="stat"><div class="label">Payable Now</div><div class="value {{ $net > 0 ? 'v-red' : 'v-green' }}">{{ pkr($net) }}</div><div class="sub">{{ $net > 0 ? 'Investor ko wapis dena hai' : 'Hisab clear / advance hai' }}</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+        <div class="card-head">
+            <div class="card-title">@include('partials.icon', ['name' => 'money']) Investor Ledger (Full Flow)</div>
+            <div class="muted small">Investment (+) · Wapis diya (−) · Profit alag column me</div>
+        </div>
+        <div class="card-body p0">
+            <div class="table-wrap">
+                <table class="tbl">
+                    <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Date</th>
+                        <th>Particulars</th>
+                        <th>Doc No.</th>
+                        <th class="text-end">Investment (+)</th>
+                        <th class="text-end">Returned (−)</th>
+                        <th class="text-end">Profit Paid</th>
+                        <th class="text-end">Balance</th>
+                        <th class="text-end no-print">Print</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @forelse($entries as $entry)
+                        <tr>
+                            <td class="muted">{{ $loop->iteration }}</td>
+                            <td class="nowrap">{{ fmt_date($entry['date']) }}</td>
+                            <td>{{ $entry['particulars'] }}</td>
+                            <td class="strong nowrap">{{ $entry['doc'] }}</td>
+                            <td class="text-end num v-green">{{ $entry['investment'] > 0 ? number_format($entry['investment'], 2) : '-' }}</td>
+                            <td class="text-end num v-red">{{ $entry['returned'] > 0 ? number_format($entry['returned'], 2) : '-' }}</td>
+                            <td class="text-end num v-gold">{{ $entry['profit'] > 0 ? number_format($entry['profit'], 2) : '-' }}</td>
+                            <td class="text-end num strong">{{ number_format($entry['balance'], 2) }}</td>
+                            <td class="text-end no-print">
+                                @if($entry['url'])
+                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ $entry['url'] }}" target="_blank" title="Print">@include('partials.icon', ['name' => 'print'])</a>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="9" class="empty-row">Abhi koi ledger entry nahi.</td></tr>
+                    @endforelse
+                    </tbody>
+                    <tfoot>
+                    <tr>
+                        <td colspan="4" class="text-end strong">Totals</td>
+                        <td class="text-end num strong">{{ number_format($totals['ledger_in'] ?? 0, 2) }}</td>
+                        <td class="text-end num strong">{{ number_format($totals['returned'] ?? 0, 2) }}</td>
+                        <td class="text-end num strong">{{ number_format($totals['profit_paid'] ?? 0, 2) }}</td>
+                        <td class="text-end num strong">{{ number_format($net, 2) }}</td>
+                        <td class="no-print"></td>
+                    </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
     </div>
 
     <div class="two-col">

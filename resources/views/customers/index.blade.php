@@ -66,6 +66,7 @@
                             <td class="text-end num strong {{ $bal > 0 ? 'v-red' : ($bal < 0 ? 'v-blue' : '') }}">{{ pkr($bal) }}</td>
                             <td>
                                 <div class="row-actions" style="justify-content:flex-end">
+                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('customers.print', $c) }}" target="_blank" title="Print / PDF">@include('partials.icon', ['name' => 'print'])</a>
                                     <a class="btn btn-outline btn-icon btn-sm" href="{{ route('customers.show', $c) }}" title="View">@include('partials.icon', ['name' => 'eye'])</a>
                                     @if(auth()->user()->canEdit())
                                         <a class="btn btn-outline btn-icon btn-sm" href="{{ route('customers.edit', $c) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>

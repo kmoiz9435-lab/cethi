@@ -90,6 +90,20 @@
         .nav-dropdown-item svg { width: 16px; height: 16px; }
         .topbar { display: none !important; }
         .content { padding: 20px 24px !important; max-width: 100% !important; width: 100% !important; margin: 0 !important; box-sizing: border-box; }
+        @media print {
+            .top-header, .top-nav, .topbar, .sidebar, .head-actions, .filter-bar, .row-actions,
+            .form-actions, .stage-tab, .no-print, .alert, .nav-dropdown, .icon-btn, .user-chip,
+            .card-head form, .search-box, .hamburger, nav[role="navigation"] { display: none !important; }
+            .app-shell { background: #fff !important; }
+            .content { padding: 0 !important; }
+            .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+            .table-wrap { overflow: visible !important; }
+            a { color: inherit !important; text-decoration: none !important; }
+            .badge { border: 1px solid #cbd5e1; }
+            .stat-row { break-inside: avoid; }
+            .two-col { display: block !important; }
+            .two-col > * { margin-bottom: 12px; }
+        }
     </style>
 </head>
 <body>
@@ -109,6 +123,9 @@
             <span class="top-brand-sub">Business Management</span>
         </a>
         <div class="top-header-right">
+            <button type="button" class="icon-btn" title="Print / PDF" onclick="window.print()" style="width:36px;height:36px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;">
+                @include('partials.icon', ['name' => 'print'])
+            </button>
             <a href="{{ route('job-orders.index', ['status' => 'pending']) }}" class="icon-btn" title="Pending Orders: {{ $pendingOrders }} | Pending DO: {{ $pendingDo }} | Pending Deposits: {{ $pendingDeposits }}" style="width:36px;height:36px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;position:relative;">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                 @if($notifCount > 0)<span style="position:absolute;top:-4px;right:-4px;font-size:0.7rem;font-weight:700;background:#ef4444;color:#fff;min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #0f766e;">{{ $notifCount }}</span>@endif
@@ -155,15 +172,30 @@
         </div>
 
         <div class="nav-dropdown">
-            <button type="button" class="top-nav-link {{ request()->routeIs('investors.*', 'expenses.*', 'staff.*', 'vouchers.*') ? 'active' : '' }}">
+            <button type="button" class="top-nav-link {{ request()->routeIs('investors.*', 'expenses.*', 'staff.*') ? 'active' : '' }}">
                 @include('partials.icon', ['name' => 'expenses']) Finance &amp; Staff &#9662;
             </button>
             <div class="nav-dropdown-menu">
                 <a class="nav-dropdown-item {{ request()->routeIs('investors.*') ? 'active' : '' }}" href="{{ route('investors.index') }}">@include('partials.icon', ['name' => 'investors']) Investors</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('expenses.*') ? 'active' : '' }}" href="{{ route('expenses.index') }}">@include('partials.icon', ['name' => 'expenses']) Expenses</a>
-                <a class="nav-dropdown-item {{ request()->routeIs('vouchers.*') && request('type', 'receipt') === 'receipt' ? 'active' : '' }}" href="{{ route('vouchers.index', ['type' => 'receipt']) }}">@include('partials.icon', ['name' => 'wallet-in']) Receipt Vouchers</a>
-                <a class="nav-dropdown-item {{ request()->routeIs('vouchers.*') && request('type') === 'payment' ? 'active' : '' }}" href="{{ route('vouchers.index', ['type' => 'payment']) }}">@include('partials.icon', ['name' => 'wallet-out']) Payment Vouchers</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('staff.*') ? 'active' : '' }}" href="{{ route('staff.index') }}">@include('partials.icon', ['name' => 'staff']) Staff</a>
+            </div>
+        </div>
+
+        <div class="nav-dropdown">
+            <button type="button" class="top-nav-link {{ request()->routeIs('vouchers.*', 'accounts.*', 'expense-categories.*', 'cheques.*') ? 'active' : '' }}">
+                @include('partials.icon', ['name' => 'money']) Vouchers &#9662;
+            </button>
+            <div class="nav-dropdown-menu">
+                <a class="nav-dropdown-item {{ request()->routeIs('vouchers.create') ? 'active' : '' }}" href="{{ route('vouchers.create') }}">@include('partials.icon', ['name' => 'plus']) Create Voucher</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('vouchers.index') && !request('type') ? 'active' : '' }}" href="{{ route('vouchers.index') }}">@include('partials.icon', ['name' => 'money']) All Vouchers</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('accounts.*') ? 'active' : '' }}" href="{{ route('accounts.index') }}">@include('partials.icon', ['name' => 'chart']) Char Of Accounts</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('expenses.*') && !request('category') ? 'active' : '' }}" href="{{ route('expenses.index') }}">@include('partials.icon', ['name' => 'expenses']) Expense Voucher</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('expense-categories.*') ? 'active' : '' }}" href="{{ route('expense-categories.index') }}">@include('partials.icon', ['name' => 'coins']) Expense Categories</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('vouchers.index') && request('type') === 'receipt' ? 'active' : '' }}" href="{{ route('vouchers.index', ['type' => 'receipt']) }}">@include('partials.icon', ['name' => 'wallet-in']) Receipts Voucher</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('cheques.*') ? 'active' : '' }}" href="{{ route('cheques.index') }}">@include('partials.icon', ['name' => 'wallet']) Cheque Management</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('vouchers.index') && request('type') === 'journal' ? 'active' : '' }}" href="{{ route('vouchers.index', ['type' => 'journal']) }}">@include('partials.icon', ['name' => 'activity']) Journal Voucher</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('vouchers.index') && request('type') === 'payment' ? 'active' : '' }}" href="{{ route('vouchers.index', ['type' => 'payment']) }}">@include('partials.icon', ['name' => 'wallet-out']) Payment Voucher</a>
             </div>
         </div>
 

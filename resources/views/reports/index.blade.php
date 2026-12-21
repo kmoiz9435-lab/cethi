@@ -28,10 +28,18 @@
             <form class="filter-bar" style="margin:0;flex-wrap:wrap" method="GET" action="{{ route('reports') }}">
                 <input type="hidden" name="tab" value="{{ $tab }}">
                 <input type="text" name="q" value="{{ request('q') }}" placeholder="Search by name / no...">
+                @if($tab === 'customers')
+                    <select name="customer_id">
+                        <option value="">All Customers</option>
+                        @foreach($customers as $c)
+                            <option value="{{ $c->id }}" @selected(request('customer_id') == $c->id)>{{ $c->name }}</option>
+                        @endforeach
+                    </select>
+                @endif
                 <input type="date" name="from" value="{{ request('from') }}" title="From Date">
                 <input type="date" name="to" value="{{ request('to') }}" title="To Date">
                 <button type="submit" class="btn btn-dark">Filter</button>
-                @if(request('q') || request('from') || request('to'))
+                @if(request('q') || request('from') || request('to') || request('customer_id'))
                     <a href="{{ route('reports', ['tab' => $tab]) }}" class="btn btn-outline">Reset</a>
                 @endif
             </form>
@@ -179,6 +187,54 @@
 
     {{-- ============ CUSTOMERS ============ --}}
     @if($tab === 'customers')
+        @if($ledgerCustomer)
+            <div class="card" style="margin-bottom:16px">
+                <div class="card-head">
+                    <div class="card-title">@include('partials.icon', ['name' => 'customers']) {{ $ledgerCustomer->name }} – Customer Ledger</div>
+                    <a class="btn btn-outline btn-sm no-print" href="{{ route('reports', ['tab' => 'customers']) }}">Clear</a>
+                </div>
+                <div class="card-body p0">
+                    <div class="table-wrap">
+                        <table class="tbl">
+                            <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Date</th>
+                                <th>Doc No.</th>
+                                <th>Particulars</th>
+                                <th class="text-end">Debit</th>
+                                <th class="text-end">Credit</th>
+                                <th class="text-end">Balance</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            @forelse($ledgerEntries as $entry)
+                                <tr>
+                                    <td class="muted">{{ $loop->iteration }}</td>
+                                    <td class="nowrap">{{ fmt_date($entry['date']) }}</td>
+                                    <td class="strong nowrap">{{ $entry['doc'] }}</td>
+                                    <td>{{ $entry['particulars'] }}</td>
+                                    <td class="text-end num">{{ $entry['debit'] > 0 ? number_format($entry['debit'], 2) : '-' }}</td>
+                                    <td class="text-end num v-green">{{ $entry['credit'] > 0 ? number_format($entry['credit'], 2) : '-' }}</td>
+                                    <td class="text-end num strong {{ $entry['balance'] > 0 ? 'v-red' : ($entry['balance'] < 0 ? 'v-blue' : '') }}">{{ number_format($entry['balance'], 2) }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="7" class="empty-row">Is customer ke liye koi ledger entry nahi.</td></tr>
+                            @endforelse
+                            </tbody>
+                            <tfoot>
+                            <tr>
+                                <td colspan="4" class="text-end strong">Totals</td>
+                                <td class="text-end num strong">{{ number_format($ledgerTotals['totalDebit'], 2) }}</td>
+                                <td class="text-end num strong">{{ number_format($ledgerTotals['totalCredit'], 2) }}</td>
+                                <td class="text-end num strong {{ $ledgerTotals['balance'] > 0 ? 'v-red' : ($ledgerTotals['balance'] < 0 ? 'v-blue' : '') }}">{{ number_format($ledgerTotals['balance'], 2) }}</td>
+                            </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        @endif
         @php $tb = $customers->sum('billed'); $tr = $customers->sum('received'); @endphp
         <div class="card">
             <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'customers']) Customer Ledger Summary</div></div>
@@ -206,7 +262,7 @@
                                 <td class="text-end num">{{ pkr($c->billed) }}</td>
                                 <td class="text-end num v-green">{{ pkr($c->received) }}</td>
                                 <td class="text-end num strong {{ $bal > 0 ? 'v-red' : ($bal < 0 ? 'v-blue' : '') }}">{{ pkr($bal) }}</td>
-                                <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('customers.show', $c) }}">View Ledger</a></td>
+                                <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('reports', ['tab' => 'customers', 'customer_id' => $c->id]) }}">Ledger</a></td>
                             </tr>
                         @empty
                             <tr><td colspan="7" class="empty-row">Koi customer nahi.</td></tr>

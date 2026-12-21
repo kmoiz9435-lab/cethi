@@ -9,6 +9,7 @@
             <p>Employees, salary aur advance ka record.</p>
         </div>
         <div class="head-actions">
+            <a href="{{ route('staff.print', request()->query()) }}" target="_blank" class="btn btn-outline">@include('partials.icon', ['name' => 'print']) Print / PDF</a>
             @if(auth()->user()->canEdit())
                 <a href="{{ route('staff.create') }}" class="btn btn-primary">@include('partials.icon', ['name' => 'plus']) New Staff Member</a>
             @endif
@@ -65,6 +66,7 @@
                             <td><span class="badge {{ $s->is_active ? 'badge-completed' : 'badge-cancelled' }}">{{ $s->is_active ? 'Active' : 'Inactive' }}</span></td>
                             <td>
                                 <div class="row-actions" style="justify-content:flex-end">
+                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('staff.print-statement', $s) }}" target="_blank" title="Print / PDF">@include('partials.icon', ['name' => 'print'])</a>
                                     <a class="btn btn-outline btn-icon btn-sm" href="{{ route('staff.show', $s) }}" title="View">@include('partials.icon', ['name' => 'eye'])</a>
                                     @if(auth()->user()->canEdit())
                                         <a class="btn btn-outline btn-icon btn-sm" href="{{ route('staff.edit', $s) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>

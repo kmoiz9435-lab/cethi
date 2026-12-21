@@ -9,6 +9,7 @@
             <p>Rozana ke kharche: diesel, port charges, repairs, office aur misc.</p>
         </div>
         <div class="head-actions">
+            <a href="{{ route('expenses.print', request()->query()) }}" target="_blank" class="btn btn-outline">@include('partials.icon', ['name' => 'print']) Print</a>
             @if(auth()->user()->canEdit())
                 <a href="{{ route('expenses.create') }}" class="btn btn-primary">@include('partials.icon', ['name' => 'plus']) New Expense</a>
             @endif
@@ -87,6 +88,7 @@
                             <td class="text-end num strong">{{ pkr($exp->amount) }}</td>
                             <td>
                                 <div class="row-actions" style="justify-content:flex-end">
+                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('expenses.print-one', $exp) }}" target="_blank" title="Print">@include('partials.icon', ['name' => 'print'])</a>
                                     @if(auth()->user()->canEdit())
                                         <a class="btn btn-outline btn-icon btn-sm" href="{{ route('expenses.edit', $exp) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>
                                         <form class="inline" method="POST" action="{{ route('expenses.destroy', $exp) }}" data-confirm="Expense {{ $exp->expense_no }} delete karna hai?">

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Account;
 use App\Models\Customer;
+use App\Models\Investor;
 use App\Models\JobOrder;
 use App\Models\Voucher;
 use Illuminate\Http\Request;
@@ -11,7 +13,39 @@ class VoucherController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Voucher::with(['customer', 'jobOrder']);
+        $query = $this->filteredQuery($request);
+
+        $filteredTotal = (float) (clone $query)->sum('amount');
+        $vouchers = $query->orderByDesc('voucher_date')->orderByDesc('id')->paginate(10)->withQueryString();
+
+        $receiptTotal = (float) Voucher::where('type', 'receipt')->sum('amount');
+        $paymentTotal = (float) Voucher::where('type', 'payment')->sum('amount');
+        $journalTotal = (float) Voucher::where('type', 'journal')->sum('amount');
+        $receiptCount = Voucher::where('type', 'receipt')->count();
+        $paymentCount = Voucher::where('type', 'payment')->count();
+        $journalCount = Voucher::where('type', 'journal')->count();
+
+        return view('vouchers.index', compact(
+            'vouchers', 'filteredTotal', 'receiptTotal', 'paymentTotal', 'journalTotal', 'receiptCount', 'paymentCount', 'journalCount'
+        ));
+    }
+
+    public function printList(Request $request)
+    {
+        $vouchers = $this->filteredQuery($request)->orderByDesc('voucher_date')->orderByDesc('id')->get();
+
+        return view('vouchers.print_list', [
+            'vouchers' => $vouchers,
+            'receiptTotal' => (float) $vouchers->where('type', 'receipt')->sum('amount'),
+            'paymentTotal' => (float) $vouchers->where('type', 'payment')->sum('amount'),
+            'journalTotal' => (float) $vouchers->where('type', 'journal')->sum('amount'),
+            'filters' => $request->only(['q', 'type', 'from', 'to']),
+        ]);
+    }
+
+    private function filteredQuery(Request $request)
+    {
+        $query = Voucher::with(['customer', 'jobOrder', 'account']);
 
         if ($request->filled('type')) {
             $query->where('type', $request->type);
@@ -32,27 +66,19 @@ class VoucherController extends Controller
             $query->whereDate('voucher_date', '<=', $request->to);
         }
 
-        $filteredTotal = (float) (clone $query)->sum('amount');
-        $vouchers = $query->orderByDesc('voucher_date')->orderByDesc('id')->paginate(10)->withQueryString();
-
-        $receiptTotal = (float) Voucher::where('type', 'receipt')->sum('amount');
-        $paymentTotal = (float) Voucher::where('type', 'payment')->sum('amount');
-        $receiptCount = Voucher::where('type', 'receipt')->count();
-        $paymentCount = Voucher::where('type', 'payment')->count();
-
-        return view('vouchers.index', compact(
-            'vouchers', 'filteredTotal', 'receiptTotal', 'paymentTotal', 'receiptCount', 'paymentCount'
-        ));
+        return $query;
     }
 
     public function create(Request $request)
     {
-        $type = $request->query('type') === 'payment' ? 'payment' : 'receipt';
+        $type = in_array($request->query('type'), ['payment', 'journal'], true) ? $request->query('type') : 'receipt';
         $voucher = new Voucher([
             'type' => $type,
             'voucher_date' => now()->toDateString(),
             'payment_method' => 'Cash',
             'job_order_id' => $request->query('job_order_id'),
+            'account_id' => $request->query('account_id'),
+            'investor_id' => $request->query('investor_id'),
             'customer_id' => $request->query('customer_id'),
             'amount' => $request->query('amount'),
             'party' => $request->query('party', ''),
@@ -65,7 +91,11 @@ class VoucherController extends Controller
     public function store(Request $request)
     {
         $data = $this->validated($request);
-        $prefix = $data['type'] === 'payment' ? 'PV' : 'RV';
+        $prefix = match ($data['type']) {
+            'payment' => 'PV',
+            'journal' => 'JV',
+            default => 'RV',
+        };
         $lastNo = Voucher::where('type', $data['type'])->pluck('voucher_no')
             ->map(fn ($no) => (int) preg_replace('/\D+/', '', (string) $no))->max() ?? 0;
         $data['voucher_no'] = $prefix . '-' . str_pad((string) ($lastNo + 1), 4, '0', STR_PAD_LEFT);
@@ -115,6 +145,8 @@ class VoucherController extends Controller
             'voucher' => $voucher,
             'customers' => Customer::orderBy('name')->get(),
             'orders' => JobOrder::with('customer')->orderByDesc('id')->get(),
+            'accounts' => Account::where('is_active', true)->orderBy('code')->get(),
+            'investors' => Investor::orderBy('name')->get(),
             'methods' => ['Cash', 'Bank Transfer', 'Cheque', 'Online'],
             'types' => Voucher::types(),
         ];
@@ -123,11 +155,13 @@ class VoucherController extends Controller
     private function validated(Request $request): array
     {
         return $request->validate([
-            'type' => ['required', 'in:receipt,payment'],
+            'type' => ['required', 'in:receipt,payment,journal'],
             'voucher_date' => ['required', 'date'],
             'party' => ['required', 'string', 'max:255'],
             'customer_id' => ['nullable', 'exists:customers,id'],
             'job_order_id' => ['nullable', 'exists:job_orders,id'],
+            'account_id' => ['nullable', 'exists:accounts,id'],
+            'investor_id' => ['nullable', 'exists:investors,id'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'payment_method' => ['required', 'string', 'max:50'],
             'reference' => ['nullable', 'string', 'max:255'],

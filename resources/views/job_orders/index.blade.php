@@ -9,6 +9,7 @@
             <p>Customer ke job orders: description, container size aur quantity ke saath.</p>
         </div>
         <div class="head-actions">
+            <a href="{{ route('job-orders.print-list', request()->query()) }}" target="_blank" class="btn btn-outline">@include('partials.icon', ['name' => 'print']) Print / PDF</a>
             <a href="{{ route('deposits.index') }}" class="btn btn-outline">@include('partials.icon', ['name' => 'deposits']) Deposits</a>
             @if(auth()->user()->canEdit())
                 <a href="{{ route('job-orders.create') }}" class="btn btn-primary">@include('partials.icon', ['name' => 'plus']) New Job Order</a>
@@ -87,6 +88,7 @@
                             <td class="nowrap">{{ fmt_date($order->order_date) }}</td>
                             <td>
                                 <div class="row-actions" style="justify-content:flex-end">
+                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('job-orders.print', $order) }}" target="_blank" title="Print / PDF">@include('partials.icon', ['name' => 'print'])</a>
                                     <a class="btn btn-dark btn-sm nowrap" href="{{ route('job-orders.bill', $order) }}" title="Bill / Expense Sheet">@include('partials.icon', ['name' => 'money']) Bill / Expense Sheet</a>
                                     <a class="btn btn-outline btn-icon btn-sm" href="{{ route('job-orders.show', $order) }}" title="View">@include('partials.icon', ['name' => 'eye'])</a>
                                     @if(auth()->user()->canEdit())

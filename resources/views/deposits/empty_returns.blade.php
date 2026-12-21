@@ -66,7 +66,10 @@
                             <td>{{ $d->detention_days ?? 0 }}d ({{ pkr($d->detention_amount ?? 0) }})</td>
                             <td>{!! status_badge($d->status) !!}</td>
                             <td class="text-end">
-                                <a class="btn btn-dark btn-sm" href="{{ route('deposits.show', $d) }}">Record Return / Refund</a>
+                                <div class="row-actions" style="justify-content:flex-end">
+                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('deposits.print', $d) }}" target="_blank" title="Print / PDF">@include('partials.icon', ['name' => 'print'])</a>
+                                    <a class="btn btn-dark btn-sm" href="{{ route('deposits.show', $d) }}">Record Return / Refund</a>
+                                </div>
                             </td>
                         </tr>
                     @empty

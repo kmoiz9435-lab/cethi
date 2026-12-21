@@ -14,6 +14,11 @@ class Investor extends Model
         return $this->hasMany(InvestorTransaction::class);
     }
 
+    public function vouchers(): HasMany
+    {
+        return $this->hasMany(Voucher::class);
+    }
+
     public function totalByType(string $type): float
     {
         return (float) $this->transactions()->where('type', $type)->sum('amount');

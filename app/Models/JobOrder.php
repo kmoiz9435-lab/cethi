@@ -57,6 +57,11 @@ class JobOrder extends Model
         return $this->hasMany(CustomerPayment::class);
     }
 
+    public function vouchers(): HasMany
+    {
+        return $this->hasMany(Voucher::class);
+    }
+
     public function transportCost(): float
     {
         return (float) $this->transports()->where('status', '!=', 'cancelled')

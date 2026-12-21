@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepositController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\InvestorController;
 use App\Http\Controllers\JobOrderController;
 use App\Http\Controllers\PortController;
@@ -45,6 +47,7 @@ Route::middleware('auth')->group(function () {
 
     // Job Orders
     Route::get('/job-orders', [JobOrderController::class, 'index'])->name('job-orders.index');
+    Route::get('/job-orders/print', [JobOrderController::class, 'printList'])->name('job-orders.print-list');
     Route::get('/job-orders/{jobOrder}', [JobOrderController::class, 'show'])->name('job-orders.show');
     Route::get('/job-orders/{jobOrder}/print', [JobOrderController::class, 'print'])->name('job-orders.print');
     Route::get('/job-orders/{jobOrder}/bill', [JobOrderController::class, 'bill'])->name('job-orders.bill');
@@ -52,6 +55,7 @@ Route::middleware('auth')->group(function () {
     // Customers
     Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
     Route::get('/customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');
+    Route::get('/customers/{customer}/print', [CustomerController::class, 'print'])->name('customers.print');
 
     // Deposits
     Route::get('/deposits', [DepositController::class, 'index'])->name('deposits.index');
@@ -71,18 +75,32 @@ Route::middleware('auth')->group(function () {
 
     // Investors
     Route::get('/investors', [InvestorController::class, 'index'])->name('investors.index');
+    Route::get('/investors/print', [InvestorController::class, 'print'])->name('investors.print');
     Route::get('/investors/{investor}', [InvestorController::class, 'show'])->name('investors.show');
+    Route::get('/investors/{investor}/print', [InvestorController::class, 'printStatement'])->name('investors.print-statement');
 
     // Expenses
     Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
+    Route::get('/expenses/print', [ExpenseController::class, 'print'])->name('expenses.print');
+    Route::get('/expenses/{expense}/print', [ExpenseController::class, 'printOne'])->name('expenses.print-one');
 
     // Vouchers
     Route::get('/vouchers', [VoucherController::class, 'index'])->name('vouchers.index');
+    Route::get('/vouchers/print', [VoucherController::class, 'printList'])->name('vouchers.print-list');
     Route::get('/vouchers/{voucher}/print', [VoucherController::class, 'print'])->name('vouchers.print');
+
+    // Finance accounts
+    Route::get('/accounts', [AccountController::class, 'index'])->name('accounts.index');
+    Route::get('/accounts/ledger/{account}', [AccountController::class, 'ledger'])->name('accounts.ledger');
+    Route::get('/accounts/history/{account}', [AccountController::class, 'history'])->name('accounts.history');
+    Route::get('/expense-categories', [FinanceController::class, 'expenseCategories'])->name('expense-categories.index');
+    Route::get('/cheques', [FinanceController::class, 'cheques'])->name('cheques.index');
 
     // Staff
     Route::get('/staff', [StaffController::class, 'index'])->name('staff.index');
+    Route::get('/staff/print', [StaffController::class, 'print'])->name('staff.print');
     Route::get('/staff/{staff}', [StaffController::class, 'show'])->name('staff.show');
+    Route::get('/staff/{staff}/print', [StaffController::class, 'printStatement'])->name('staff.print-statement');
 
     // Reports
     Route::get('/reports', [ReportController::class, 'index'])->name('reports');
@@ -152,6 +170,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/vouchers/{voucher}/edit', [VoucherController::class, 'edit'])->name('vouchers.edit');
         Route::put('/vouchers/{voucher}', [VoucherController::class, 'update'])->name('vouchers.update');
         Route::delete('/vouchers/{voucher}', [VoucherController::class, 'destroy'])->name('vouchers.destroy');
+
+        Route::post('/accounts', [AccountController::class, 'store'])->name('accounts.store');
+        Route::put('/accounts/{account}', [AccountController::class, 'update'])->name('accounts.update');
+        Route::post('/accounts/{account}/toggle', [AccountController::class, 'toggle'])->name('accounts.toggle');
+        Route::delete('/accounts/{account}', [AccountController::class, 'destroy'])->name('accounts.destroy');
+        Route::post('/account-categories', [AccountController::class, 'storeCategory'])->name('account-categories.store');
 
         Route::post('/staff', [StaffController::class, 'store'])->name('staff.store');
         Route::get('/staff/{staff}/edit', [StaffController::class, 'edit'])->name('staff.edit');

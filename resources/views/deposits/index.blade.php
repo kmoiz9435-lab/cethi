@@ -100,6 +100,7 @@
                             </td>
                             <td>
                                 <div class="row-actions" style="justify-content:flex-end">
+                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('deposits.print', $d) }}" target="_blank" title="Print / PDF">@include('partials.icon', ['name' => 'print'])</a>
                                     <a class="btn btn-dark btn-sm" href="{{ route('deposits.show', $d) }}" title="Shipline Application / Refund">Apply / Refund</a>
                                     @if(auth()->user()->canEdit())
                                         <a class="btn btn-outline btn-icon btn-sm" href="{{ route('deposits.edit', $d) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>

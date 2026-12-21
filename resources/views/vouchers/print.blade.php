@@ -22,6 +22,13 @@
         @if($voucher->jobOrder)
             <div><span>Job Order:</span> {{ $voucher->jobOrder->order_no }}</div>
         @endif
+        @if($voucher->investor)
+            <div><span>Investor:</span> {{ $voucher->investor->name }}</div>
+        @endif
+        @if($voucher->account)
+            <div><span>Account:</span> <b>{{ $voucher->account->title }}</b></div>
+        @endif
+        <div><span>Direction:</span> {{ $voucher->directionLabel() }}</div>
         <div><span>Prepared By:</span> {{ $voucher->creator->name ?? '-' }}</div>
     </div>
 

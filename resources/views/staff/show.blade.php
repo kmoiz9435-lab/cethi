@@ -10,6 +10,7 @@
         </div>
         <div class="head-actions">
             <a href="{{ route('staff.index') }}" class="btn btn-outline">Back</a>
+            <a href="{{ route('staff.print-statement', $member) }}" target="_blank" class="btn btn-outline">@include('partials.icon', ['name' => 'print']) Print / PDF</a>
             @if(auth()->user()->canEdit())
                 <a href="{{ route('staff.edit', $member) }}" class="btn btn-primary">@include('partials.icon', ['name' => 'edit']) Edit</a>
                 <form class="inline" method="POST" action="{{ route('staff.destroy', $member) }}" data-confirm="{{ $member->name }} aur unki saari payments delete karni hain?">

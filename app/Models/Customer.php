@@ -19,6 +19,11 @@ class Customer extends Model
         return $this->hasMany(CustomerPayment::class);
     }
 
+    public function vouchers(): HasMany
+    {
+        return $this->hasMany(Voucher::class);
+    }
+
     public function totalBilled(): float
     {
         return (float) $this->jobOrders()->where('status', '!=', 'cancelled')->sum('total_amount');
