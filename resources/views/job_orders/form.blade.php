@@ -312,6 +312,13 @@
                             <input type="date" id="transport_date" name="transport_date" value="{{ old('transport_date', $existingTransport?->trip_date ? \Illuminate\Support\Carbon::parse($existingTransport->trip_date)->toDateString() : now()->toDateString()) }}">
                         </div>
                         <div class="field">
+                            <label for="transport_gate_out_status">Gate Out Status</label>
+                            <select id="transport_gate_out_status" name="transport_gate_out_status">
+                                <option value="pending" @selected(old('transport_gate_out_status', $existingTransport?->status ?? 'pending') !== 'gate_out')>Pending</option>
+                                <option value="gate_out" @selected(old('transport_gate_out_status', $existingTransport?->status) === 'gate_out')>Gate Out</option>
+                            </select>
+                        </div>
+                        <div class="field">
                             <label for="transport_from">From Location (Port)</label>
                             <select id="transport_from" name="transport_from">
                                 <option value="">-- Select Port --</option>
@@ -413,7 +420,7 @@
                                 rows.push([invName, 'Investor Commission', fmt(depAmt) + ' @ ' + invPct + '%', invComm]);
                             }
                             rows.push(
-                                [trName, 'Transport', 'Fare (' + fmt(trFare) + ') + Diesel (' + fmt(trDiesel) + ') + Other (' + fmt(trOther) + ')', trTotal],
+                                [trName, 'Transport', 'Gate Out: ' + txt('transport_gate_out_status') + ' | Fare (' + fmt(trFare) + ') + Other (' + fmt(trOther) + ')', trTotal],
                                 ['Port', 'Port Charges (PKR)', 'Port Expense', portChg]
                             );
 

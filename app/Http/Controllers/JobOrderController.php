@@ -260,6 +260,7 @@ class JobOrderController extends Controller
                 'fare_amount' => (float) ($request->input('transport_fare') ?: 0),
                 'diesel_amount' => (float) ($request->input('transport_diesel') ?: 0),
                 'other_expense' => (float) ($request->input('transport_other') ?: 0),
+                'status' => $request->input('transport_gate_out_status', 'pending'),
                 'notes' => $request->input('transport_notes'),
             ];
             $existingTransport = $order->transports()->first();
@@ -269,7 +270,6 @@ class JobOrderController extends Controller
                 Transport::create(array_merge($transportData, [
                     'trip_no' => next_number(Transport::class, 'trip_no', 'TR'),
                     'job_order_id' => $order->id,
-                    'status' => 'scheduled',
                     'created_by' => auth()->id(),
                 ]));
             }
