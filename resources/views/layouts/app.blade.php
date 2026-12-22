@@ -1,10 +1,10 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Dashboard') · {{ setting('company_name', 'Cethi Brother') }}</title>
+    <title>@yield('title', 'Dashboard') · {{ setting('company_name', 'Sethi Brothers') }}</title>
     <link rel="stylesheet" href="{{ asset('assets/css/app.css') }}?v=4">
     <style>
         .app-shell { display: block !important; min-height: 100vh; background: #f3f6f9; padding-left: 0 !important; }
@@ -113,7 +113,7 @@
     $pendingOrders = \App\Models\JobOrder::where('status', 'pending')->count();
     $pendingDo = \App\Models\JobOrder::where('do_status', 'pending')->count();
     $notifCount = $pendingDeposits + $pendingOrders + $pendingDo;
-    $companyName = setting('company_name', 'Cethi Brother');
+    $companyName = setting('company_name', 'Sethi Brothers');
 @endphp
 
 <div class="app-shell">

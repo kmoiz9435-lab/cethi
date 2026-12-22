@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 namespace App\Http\Controllers;
 
@@ -14,7 +14,7 @@ class SettingController extends Controller
     {
         $users = User::orderBy('name')->get();
         $company = [
-            'company_name' => setting('company_name', 'Cethi Brother'),
+            'company_name' => setting('company_name', 'Sethi Brothers'),
             'company_phone' => setting('company_phone', ''),
             'company_email' => setting('company_email', ''),
             'company_address' => setting('company_address', ''),

@@ -1,10 +1,10 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('title', 'Dashboard')
 
 @section('content')
     @php
-        $companyName = setting('company_name', 'Cethi Brother');
+        $companyName = setting('company_name', 'Sethi Brothers');
         $totalOrders = array_sum($statusCounts);
 
         $segmentColors = [

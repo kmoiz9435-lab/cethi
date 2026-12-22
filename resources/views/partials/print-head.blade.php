@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', 'Print') · {{ setting('company_name', 'Cethi Brother') }}</title>
+    <title>@yield('title', 'Print') · {{ setting('company_name', 'Sethi Brothers') }}</title>
     <link rel="stylesheet" href="{{ asset('assets/css/app.css') }}?v=1">
     <style>body { background: #fff; padding: 22px; }</style>
 </head>
@@ -15,7 +15,7 @@
 <div class="print-sheet">
     <div class="print-head">
         <div>
-            <h1>{{ setting('company_name', 'Cethi Brother') }}</h1>
+            <h1>{{ setting('company_name', 'Sethi Brothers') }}</h1>
             <p>{{ setting('company_address', '') }}</p>
             <p>
                 @if(setting('company_phone')) Phone: {{ setting('company_phone') }} @endif

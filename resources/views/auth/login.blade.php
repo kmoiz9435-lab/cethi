@@ -1,15 +1,15 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Login · Cethi Brother</title>
+    <title>Login · Sethi Brothers</title>
     <link rel="stylesheet" href="{{ asset('assets/css/app.css') }}?v=1">
 </head>
 <body class="guest-body">
     <div class="login-card">
         <div class="login-brand">
-            <h1>Cethi Brother</h1>
+            <h1>Sethi Brothers</h1>
             <span>Business Management System</span>
         </div>
 
