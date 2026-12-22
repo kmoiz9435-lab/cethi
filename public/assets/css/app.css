@@ -651,8 +651,8 @@ table.tbl tbody tr:hover { background: #fafbfe; }
 table.tbl tfoot td { padding: 10px 12px; font-weight: 700; background: #f5f8fc; border-top: 1px solid var(--border); }
 table.tbl tfoot td:first-child { border-radius: 0 0 0 9px; }
 table.tbl tfoot td:last-child { border-radius: 0 0 9px 0; }
-.text-end, th.text-end { text-align: right; }
-.text-center { text-align: center; }
+table.tbl thead th.text-end, .text-end, th.text-end { text-align: right; }
+table.tbl thead th.text-center, .text-center { text-align: center; }
 .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }

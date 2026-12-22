@@ -157,7 +157,7 @@
 
                 <div class="stage-panel" data-stage="2" style="display:none;">
                     <p style="margin-bottom:12px;color:#6b7280;font-size:0.9rem;">GD Clearance details (status set karke aap Next step par ja sakte hain ya yahin save kar sakte hain):</p>
-                    <div class="form-grid">
+                    <div class="form-grid cols-4">
                         <div class="field">
                             <label for="gd_no">GD No.</label>
                             <input type="text" id="gd_no" name="gd_no" value="{{ old('gd_no', $order->gd_no) }}" placeholder="e.g. KAPE-HC-12345">
@@ -188,6 +188,11 @@
                             @error('assessable_value') <div class="error-text">{{ $message }}</div> @enderror
                         </div>
                         <div class="field">
+                            <label for="duty">Duty (PKR)</label>
+                            <input type="number" id="duty" name="duty" min="0" step="0.01" value="{{ old('duty', $order->duty ?? 0) }}" placeholder="e.g. 50000">
+                            @error('duty') <div class="error-text">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="field">
                             <label for="insurance_company">Insurance Company</label>
                             <select id="insurance_company" name="insurance_company">
                                 <option value="">-- Select Insurance Company --</option>
@@ -198,7 +203,7 @@
                             @error('insurance_company') <div class="error-text">{{ $message }}</div> @enderror
                         </div>
                         <div class="field">
-                            <label for="insurance">Insurance (PKR)</label>
+                            <label for="insurance">Insurance Premium</label>
                             <input type="number" id="insurance" name="insurance" min="0" step="0.01" value="{{ old('insurance', $order->insurance ?? 0) }}" placeholder="e.g. 5000" oninput="calcInsComm()">
                             @error('insurance') <div class="error-text">{{ $message }}</div> @enderror
                         </div>
@@ -216,11 +221,6 @@
                                     document.getElementById('ins_comm_preview').innerText = 'Commission Payable: PKR ' + Number(amt).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
                                 }
                             </script>
-                        </div>
-                        <div class="field">
-                            <label for="duty">Duty (PKR)</label>
-                            <input type="number" id="duty" name="duty" min="0" step="0.01" value="{{ old('duty', $order->duty ?? 0) }}" placeholder="e.g. 50000">
-                            @error('duty') <div class="error-text">{{ $message }}</div> @enderror
                         </div>
                         <div class="field">
                             <label for="free_days">Free Days</label>
@@ -432,6 +432,14 @@
                         <div class="field">
                             <label for="shipline_container_no">Container No</label>
                             <input type="text" id="shipline_container_no" name="shipline_container_no" value="{{ old('shipline_container_no', $order->container_no) }}" placeholder="e.g. MSKU1234567">
+                        </div>
+                        <div class="field">
+                            <label for="shipline_free_days">Free Days</label>
+                            <input type="number" id="shipline_free_days" name="free_days" min="0" value="{{ old('free_days', $order->free_days ?? '') }}" placeholder="e.g. 28" oninput="var gd=document.getElementById('free_days'); if(gd) gd.value=this.value;">
+                        </div>
+                        <div class="field">
+                            <label for="shipline_marka">Marka</label>
+                            <input type="text" id="shipline_marka" name="marka" value="{{ old('marka', $order->marka ?? '') }}" placeholder="e.g. GHAZNI / WALI" oninput="var gd=document.getElementById('marka'); if(gd) gd.value=this.value;">
                         </div>
                         <div class="field">
                             <label for="shipline_paid_by">Paid By (Source)</label>
