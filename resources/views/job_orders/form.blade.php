@@ -95,11 +95,7 @@
                         @error('bl_no') <div class="error-text">{{ $message }}</div> @enderror
                     </div>
 
-                    <div class="field">
-                        <label for="container_no">Container No.</label>
-                        <input type="text" id="container_no" name="container_no" value="{{ old('container_no', $order->container_no) }}" placeholder="e.g. MSKU1234567">
-                        @error('container_no') <div class="error-text">{{ $message }}</div> @enderror
-                    </div>
+
 
                     <div class="field">
                         <label for="no_of_packages">No. of Packages</label>
@@ -296,6 +292,10 @@
                             <input type="text" id="transport_vehicle_no" name="transport_vehicle_no" value="{{ old('transport_vehicle_no') }}" placeholder="e.g. TKA-1234">
                         </div>
                         <div class="field">
+                            <label for="transport_container_no">Container No.</label>
+                            <input type="text" id="transport_container_no" name="container_no" value="{{ old('container_no', $order->container_no) }}" placeholder="e.g. MSKU1234567, MSCU7654321">
+                        </div>
+                        <div class="field">
                             <label for="transport_demand_date">Demand Date</label>
                             <input type="date" id="transport_demand_date" name="transport_demand_date" value="{{ old('transport_demand_date', now()->toDateString()) }}">
                         </div>
@@ -409,7 +409,7 @@
                             const portName = txt('port_name');
                             const portChg = num('port_charges');
 
-                            const containerNo = txt('shipline_container_no') !== '-' ? txt('shipline_container_no') : txt('container_no');
+                            const containerNo = txt('transport_container_no') !== '-' ? txt('transport_container_no') : txt('shipline_container_no');
                             const rows = [
                                 [custName, 'Customer (Job Order)', txt('description') + ' | Container: ' + containerNo, jobTotal],
                                 ['Customs', 'Custom Expense (PKR)', 'GD: ' + txt('gd_no'), customExp],

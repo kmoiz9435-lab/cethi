@@ -109,12 +109,13 @@ class ReportController extends Controller
             }
             $allGo = $goQuery->get();
             $goStatus = $request->query('go_status', 'all');
+            $isGatedOut = fn ($o) => ! empty($o->delivery_date) || $o->status === 'completed' || $o->transports->first()?->status === 'gate_out';
             $gatedOutOrders = $goStatus === 'pending'
                 ? collect()
-                : $allGo->filter(fn ($o) => ! empty($o->delivery_date) || $o->status === 'completed')->values();
+                : $allGo->filter($isGatedOut)->values();
             $remainingOrders = $goStatus === 'gated_out'
                 ? collect()
-                : $allGo->filter(fn ($o) => empty($o->delivery_date) && $o->status !== 'completed')->values();
+                : $allGo->reject($isGatedOut)->values();
             $customers = Customer::orderBy('name')->get(['id', 'name']);
             $selectedCustomer = $request->filled('customer_id') ? Customer::find($request->customer_id) : null;
             $data = compact('gatedOutOrders', 'remainingOrders', 'customers', 'selectedCustomer', 'goStatus');
