@@ -54,7 +54,8 @@ class ReportController extends Controller
                 ->where('status', '!=', 'cancelled')
                 ->where(function ($w) {
                     $w->whereNotNull('delivery_date')
-                        ->orWhere('status', 'completed');
+                        ->orWhere('status', 'completed')
+                        ->orWhereHas('transports', fn ($t) => $t->where('status', 'gate_out'));
                 })
                 ->orderByDesc('id');
             if ($from) $ldQuery->whereDate('order_date', '>=', $from);
