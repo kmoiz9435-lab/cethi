@@ -77,7 +77,13 @@
                             <td>{{ $order->container_no ?: '-' }}</td>
                             <td>{{ $order->no_of_packages ?: '-' }}</td>
                             <td>{{ $order->vessel_name ?: '-' }}</td>
-                            <td>{!! status_badge($order->status) !!}</td>
+                            <td>
+                                @if($order->transports->first()?->status === 'gate_out')
+                                    <span class="badge badge-green">Gate Out</span>
+                                @else
+                                    {!! status_badge($order->status) !!}
+                                @endif
+                            </td>
                             <td>
                                 @if(($order->do_status ?? 'pending') === 'received')
                                     <span style="color:#059669;font-weight:600;font-size:0.82rem;">DO Received</span>
