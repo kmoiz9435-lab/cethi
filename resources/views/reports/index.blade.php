@@ -193,7 +193,7 @@
                             @php
                                 $tr = $so->transports->first();
                                 $line = $so->deposits->first()?->shippingLine?->name ?? ($so->vessel_name ?: '-');
-                                $isGreen = !empty($so->delivery_date) || $so->status === 'completed';
+                                $isGreen = !empty($so->delivery_date) || $so->status === 'completed' || ($tr?->status === 'gate_out');
                                 $isYellow = !$isGreen && (($so->release_order_status ?? 'pending') === 'cleared' || ($so->gd_status ?? 'pending') === 'cleared');
                                 $rowBg = $isGreen ? '#bbf7d0' : ($isYellow ? '#fef08a' : '#ffffff');
                                 $remarks = [];
