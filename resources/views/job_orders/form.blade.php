@@ -359,7 +359,6 @@
                                     <th>Category</th>
                                     <th>Details</th>
                                     <th class="text-end">Amount (PKR)</th>
-                                    <th class="text-end">Commission (PKR)</th>
                                 </tr>
                             </thead>
                             <tbody id="final-summary-body"></tbody>
@@ -405,29 +404,29 @@
 
                             const containerNo = txt('shipline_container_no') !== '-' ? txt('shipline_container_no') : txt('container_no');
                             const rows = [
-                                [custName, 'Customer (Job Order)', txt('description') + ' | Container: ' + containerNo, jobTotal, 0],
-                                ['Customs', 'Custom Expense (PKR)', 'GD: ' + txt('gd_no'), customExp, 0],
-                                [insComp, 'Insurance Premium', insPct + '% Commission', insPrem, insComm],
-                                [shipLine, 'DO Payment (PKR)', 'Container: ' + containerNo + ' | Free Days: ' + txt('shipline_free_days'), doPay, 0],
+                                [custName, 'Customer (Job Order)', txt('description') + ' | Container: ' + containerNo, jobTotal],
+                                ['Customs', 'Custom Expense (PKR)', 'GD: ' + txt('gd_no'), customExp],
+                                [insComp, 'Insurance Premium', insPct + '% Commission', insPrem],
+                                [shipLine, 'DO Payment (PKR)', 'Container: ' + containerNo + ' | Free Days: ' + txt('shipline_free_days'), doPay],
                             ];
                             if (document.getElementById('shipline_paid_by')?.value === 'investor') {
-                                rows.push([invName, 'Investor Commission', fmt(depAmt) + ' @ ' + invPct + '%', 0, invComm]);
+                                rows.push([invName, 'Investor Commission', fmt(depAmt) + ' @ ' + invPct + '%', invComm]);
                             }
                             rows.push(
-                                [trName, 'Transport', 'Fare (' + fmt(trFare) + ') + Diesel (' + fmt(trDiesel) + ') + Other (' + fmt(trOther) + ')', trTotal, 0],
-                                ['Port', 'Port Charges (PKR)', 'Port Expense', portChg, 0]
+                                [trName, 'Transport', 'Fare (' + fmt(trFare) + ') + Diesel (' + fmt(trDiesel) + ') + Other (' + fmt(trOther) + ')', trTotal],
+                                ['Port', 'Port Charges (PKR)', 'Port Expense', portChg]
                             );
 
                             const body = document.getElementById('final-summary-body');
                             const foot = document.getElementById('final-summary-foot');
                             if (!body || !foot) return;
 
-                            let sumAmt = 0, sumComm = 0;
-                            body.innerHTML = rows.map(([p, c, d, a, cm]) => {
-                                sumAmt += a; sumComm += cm;
-                                return `<tr><td><b>${p}</b></td><td>${c}</td><td class="muted">${d}</td><td class="text-end num">${fmt(a)}</td><td class="text-end num">${fmt(cm)}</td></tr>`;
+                            let sumAmt = 0;
+                            body.innerHTML = rows.map(([p, c, d, a]) => {
+                                sumAmt += a;
+                                return `<tr><td><b>${p}</b></td><td>${c}</td><td class="muted">${d}</td><td class="text-end num">${fmt(a)}</td></tr>`;
                             }).join('');
-                            foot.innerHTML = `<tr><td colspan="3" class="text-end">Total</td><td class="text-end num">${fmt(sumAmt)}</td><td class="text-end num">${fmt(sumComm)}</td></tr>`;
+                            foot.innerHTML = `<tr><td colspan="3" class="text-end">Total</td><td class="text-end num">${fmt(sumAmt)}</td></tr>`;
                         }
                         document.querySelectorAll('.stage-tab').forEach(btn => {
                             btn.addEventListener('click', () => { if (btn.dataset.target === '5') refreshFinalSummary(); });
