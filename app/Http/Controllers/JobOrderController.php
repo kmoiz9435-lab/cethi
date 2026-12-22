@@ -276,18 +276,25 @@ class JobOrderController extends Controller
         }
 
         if ($request->filled('port_container_no') || $request->filled('port_name') || (float) $request->input('port_charges') > 0) {
-            PortEntry::create([
-                'entry_no' => next_number(PortEntry::class, 'entry_no', 'PE'),
+            $portData = [
                 'entry_type' => $request->input('port_entry_type') ?: 'gate_in',
                 'container_no' => $request->input('port_container_no') ?: 'N/A',
                 'shipping_line_id' => $request->input('port_shipping_line_id') ?: null,
-                'job_order_id' => $order->id,
                 'port_name' => $request->input('port_name') ?: 'KICT',
                 'entry_date' => $request->input('port_date') ?: $order->order_date,
                 'charges' => (float) ($request->input('port_charges') ?: 0),
                 'description' => $request->input('port_description'),
-                'created_by' => auth()->id(),
-            ]);
+            ];
+            $existingPort = $order->portEntries()->first();
+            if ($existingPort) {
+                $existingPort->update($portData);
+            } else {
+                PortEntry::create(array_merge($portData, [
+                    'entry_no' => next_number(PortEntry::class, 'entry_no', 'PE'),
+                    'job_order_id' => $order->id,
+                    'created_by' => auth()->id(),
+                ]));
+            }
         }
 
         if ($request->filled('shipline_shipping_line_id')) {

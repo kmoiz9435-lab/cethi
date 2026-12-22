@@ -403,13 +403,12 @@
                             const portName = txt('port_name');
                             const portChg = num('port_charges');
 
+                            const containerNo = txt('shipline_container_no') !== '-' ? txt('shipline_container_no') : txt('container_no');
                             const rows = [
-                                [custName, 'Customer (Job Order)', txt('description'), jobTotal, 0],
-                                ['Customs', 'Duty (PKR)', 'GD: ' + txt('gd_no'), duty, 0],
-                                ['Customs', 'Custom Expense (PKR)', 'GD Clearance Expense', customExp, 0],
+                                [custName, 'Customer (Job Order)', txt('description') + ' | Container: ' + containerNo, jobTotal, 0],
+                                ['Customs', 'Custom Expense (PKR)', 'GD: ' + txt('gd_no'), customExp, 0],
                                 [insComp, 'Insurance Premium', insPct + '% Commission', insPrem, insComm],
-                                [shipLine, 'DO Payment (PKR)', 'Shipline DO', doPay, 0],
-                                [shipLine, 'Security Deposit (PKR)', 'Paid By: ' + paidBy, depAmt, 0],
+                                [shipLine, 'DO Payment (PKR)', 'Container: ' + containerNo + ' | Free Days: ' + txt('shipline_free_days'), doPay, 0],
                             ];
                             if (document.getElementById('shipline_paid_by')?.value === 'investor') {
                                 rows.push([invName, 'Investor Commission', fmt(depAmt) + ' @ ' + invPct + '%', 0, invComm]);
@@ -432,6 +431,9 @@
                         }
                         document.querySelectorAll('.stage-tab').forEach(btn => {
                             btn.addEventListener('click', () => { if (btn.dataset.target === '5') refreshFinalSummary(); });
+                        });
+                        document.querySelectorAll('.stage-next, [data-next-stage]').forEach(btn => {
+                            btn.addEventListener('click', () => setTimeout(refreshFinalSummary, 50));
                         });
                     </script>
                 </div>
