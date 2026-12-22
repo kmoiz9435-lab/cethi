@@ -108,6 +108,15 @@
                         </div>
                     </div>
                     <div class="dl-item">
+                        <div class="dt">Arrival at Port / Detention Start</div>
+                        <div class="dd">
+                            {{ $deposit->jobOrder?->vessel_eta ? fmt_date($deposit->jobOrder->vessel_eta) : '-' }}
+                            @if($deposit->jobOrder?->vessel_eta && $freeDaysVal > 0)
+                                &rarr; Detention Start: <strong>{{ fmt_date(\Illuminate\Support\Carbon::parse($deposit->jobOrder->vessel_eta)->addDays($freeDaysVal)) }}</strong>
+                            @endif
+                        </div>
+                    </div>
+                    <div class="dl-item">
                         <div class="dt">Paid By (Source)</div>
                         <div class="dd">
                             @if(($deposit->paid_by ?? 'office') === 'investor' && $deposit->investor)
