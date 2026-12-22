@@ -177,7 +177,7 @@
                                 <option value="hold" @selected(old('gd_status', $order->gd_status) === 'hold')>Hold</option>
                             </select>
                         </div>
-                        <div class="field col-2">
+                        <div class="field">
                             <label for="commodity">Commodity</label>
                             <input type="text" id="commodity" name="commodity" value="{{ old('commodity', $order->commodity) }}" placeholder="e.g. Steel Fabrication / Machinery">
                             @error('commodity') <div class="error-text">{{ $message }}</div> @enderror
@@ -203,11 +203,6 @@
                             @error('insurance_company') <div class="error-text">{{ $message }}</div> @enderror
                         </div>
                         <div class="field">
-                            <label for="insurance">Insurance Premium</label>
-                            <input type="number" id="insurance" name="insurance" min="0" step="0.01" value="{{ old('insurance', $order->insurance ?? 0) }}" placeholder="e.g. 5000" oninput="calcInsComm()">
-                            @error('insurance') <div class="error-text">{{ $message }}</div> @enderror
-                        </div>
-                        <div class="field">
                             <label for="insurance_commission_percent">Insurance Commission (%)</label>
                             <input type="number" id="insurance_commission_percent" name="insurance_commission_percent" min="0" max="100" step="0.01" value="{{ old('insurance_commission_percent', $order->insurance_commission_percent ?? 0) }}" placeholder="e.g. 10" oninput="calcInsComm()">
                             <small id="ins_comm_preview" style="color:#0f766e;font-weight:600;display:block;margin-top:4px;">
@@ -223,19 +218,14 @@
                             </script>
                         </div>
                         <div class="field">
-                            <label for="free_days">Free Days</label>
-                            <input type="number" id="free_days" name="free_days" min="0" value="{{ old('free_days', $order->free_days ?? '') }}" placeholder="e.g. 28">
-                            @error('free_days') <div class="error-text">{{ $message }}</div> @enderror
+                            <label for="insurance">Insurance Premium</label>
+                            <input type="number" id="insurance" name="insurance" min="0" step="0.01" value="{{ old('insurance', $order->insurance ?? 0) }}" placeholder="e.g. 5000" oninput="calcInsComm()">
+                            @error('insurance') <div class="error-text">{{ $message }}</div> @enderror
                         </div>
                         <div class="field">
                             <label for="gd_weight">GD Weight</label>
                             <input type="text" id="gd_weight" name="gd_weight" value="{{ old('gd_weight', $order->gd_weight ?? '') }}" placeholder="e.g. 24,500 KG">
                             @error('gd_weight') <div class="error-text">{{ $message }}</div> @enderror
-                        </div>
-                        <div class="field">
-                            <label for="marka">Marka</label>
-                            <input type="text" id="marka" name="marka" value="{{ old('marka', $order->marka ?? '') }}" placeholder="e.g. GHAZNI / WALI">
-                            @error('marka') <div class="error-text">{{ $message }}</div> @enderror
                         </div>
                         <div class="field">
                             <label for="custom_expense">Custom Expense (PKR)</label>
