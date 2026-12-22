@@ -315,15 +315,15 @@
                             <label for="transport_from">From Location (Port)</label>
                             <select id="transport_from" name="transport_from">
                                 <option value="">-- Select Port --</option>
-                                <option value="KICT" @selected(old('transport_from') === 'KICT')>KICT</option>
-                                <option value="QICT" @selected(old('transport_from') === 'QICT')>QICT</option>
-                                <option value="SAPT" @selected(old('transport_from') === 'SAPT')>SAPT</option>
-                                <option value="KGTL" @selected(old('transport_from') === 'KGTL')>KGTL</option>
+                                <option value="KICT" @selected(old('transport_from', $existingTransport?->from_location) === 'KICT')>KICT</option>
+                                <option value="QICT" @selected(old('transport_from', $existingTransport?->from_location) === 'QICT')>QICT</option>
+                                <option value="SAPT" @selected(old('transport_from', $existingTransport?->from_location) === 'SAPT')>SAPT</option>
+                                <option value="KGTL" @selected(old('transport_from', $existingTransport?->from_location) === 'KGTL')>KGTL</option>
                             </select>
                         </div>
                         <div class="field">
                             <label for="transport_to">To Location (Border / Destination)</label>
-                            <input type="text" id="transport_to" name="transport_to" list="border-options" value="{{ old('transport_to') }}" placeholder="e.g. Chaman Border, Torkham Border, Ghulam Khan">
+                            <input type="text" id="transport_to" name="transport_to" list="border-options" value="{{ old('transport_to', $existingTransport?->to_location) }}" placeholder="e.g. Chaman Border, Torkham Border, Ghulam Khan">
                             <datalist id="border-options">
                                 <option value="Chaman Border">
                                 <option value="Torkham Border">
@@ -332,11 +332,11 @@
                         </div>
                         <div class="field">
                             <label for="transport_fare">Fare Amount (PKR)</label>
-                            <input type="number" id="transport_fare" name="transport_fare" min="0" step="0.01" value="{{ old('transport_fare', 0) }}">
+                            <input type="number" id="transport_fare" name="transport_fare" min="0" step="0.01" value="{{ old('transport_fare', $existingTransport?->fare_amount ?? 0) }}">
                         </div>
                         <div class="field">
                             <label for="transport_other">Other Expense (PKR)</label>
-                            <input type="number" id="transport_other" name="transport_other" min="0" step="0.01" value="{{ old('transport_other', 0) }}">
+                            <input type="number" id="transport_other" name="transport_other" min="0" step="0.01" value="{{ old('transport_other', $existingTransport?->other_expense ?? 0) }}">
                         </div>
                         <div class="field">
                             <label for="port_charges">Port Charges (PKR)</label>
@@ -344,7 +344,7 @@
                         </div>
                         <div class="field">
                             <label for="transport_notes">Transport Notes</label>
-                            <input type="text" id="transport_notes" name="transport_notes" value="{{ old('transport_notes') }}" placeholder="Optional...">
+                            <input type="text" id="transport_notes" name="transport_notes" value="{{ old('transport_notes', $existingTransport?->notes) }}" placeholder="Optional...">
                         </div>
                     </div>
                 </div>
