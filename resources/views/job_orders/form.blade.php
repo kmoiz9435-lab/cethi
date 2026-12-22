@@ -287,25 +287,74 @@
                                 <input type="text" id="transport_address" name="transport_address" value="{{ old('transport_address', $existingTransport?->transport_address) }}" placeholder="e.g. Mauripur Road, Karachi">
                             </div>
                         </div>
-                        <div class="field">
-                            <label for="transport_vehicle_no">Vehicle (No.)</label>
-                            <input type="text" id="transport_vehicle_no" name="transport_vehicle_no" value="{{ old('transport_vehicle_no') }}" placeholder="e.g. TKA-1234">
-                        </div>
-                        <div class="field">
-                            <label for="transport_container_no">Container No.</label>
-                            <input type="text" id="transport_container_no" name="container_no" value="{{ old('container_no', $order->container_no) }}" placeholder="e.g. MSKU1234567, MSCU7654321">
+                        <div class="field" style="grid-column: 1 / -1;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                <label style="margin:0;">Vehicles, Containers &amp; Drivers</label>
+                                <button type="button" class="btn btn-outline btn-sm" id="add-transport-vehicle-btn">+ Add More</button>
+                            </div>
+                            <div id="transport-vehicles-list" style="display:flex;flex-direction:column;gap:8px;">
+                                @php
+                                    $tvRows = old('transport_vehicles');
+                                    if (!$tvRows) {
+                                        $tvRows = $order->exists && $order->transports->count()
+                                            ? $order->transports->map(fn($t) => [
+                                                'vehicle_no' => $t->vehicle?->vehicle_no ?? '',
+                                                'container_no' => '',
+                                                'driver_name' => $t->driver_name === 'TBD' ? '' : $t->driver_name,
+                                                'driver_phone' => $t->driver_phone ?? '',
+                                            ])->toArray()
+                                            : [['vehicle_no' => '', 'container_no' => $order->container_no ?? '', 'driver_name' => '', 'driver_phone' => '']];
+                                        if (isset($tvRows[0]) && empty($tvRows[0]['container_no'])) {
+                                            $tvRows[0]['container_no'] = $order->container_no ?? '';
+                                        }
+                                    }
+                                @endphp
+                                @foreach($tvRows as $idx => $tv)
+                                    <div class="tv-row" style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:8px;align-items:end;">
+                                        <div>
+                                            <small style="color:#64748b;">Vehicle (No.)</small>
+                                            <input type="text" name="transport_vehicles[{{ $idx }}][vehicle_no]" value="{{ $tv['vehicle_no'] ?? '' }}" placeholder="e.g. TKA-1234">
+                                        </div>
+                                        <div>
+                                            <small style="color:#64748b;">Container No.</small>
+                                            <input type="text" class="tv-container-input" name="transport_vehicles[{{ $idx }}][container_no]" value="{{ $tv['container_no'] ?? '' }}" placeholder="e.g. MSKU1234567">
+                                        </div>
+                                        <div>
+                                            <small style="color:#64748b;">Driver Name</label>
+                                            <input type="text" name="transport_vehicles[{{ $idx }}][driver_name]" value="{{ $tv['driver_name'] ?? '' }}" placeholder="e.g. Muhammad Aslam">
+                                        </div>
+                                        <div>
+                                            <small style="color:#64748b;">Driver Phone</small>
+                                            <input type="text" name="transport_vehicles[{{ $idx }}][driver_phone]" value="{{ $tv['driver_phone'] ?? '' }}" placeholder="03XX-XXXXXXX">
+                                        </div>
+                                        <button type="button" class="btn btn-danger btn-sm tv-remove-btn" onclick="this.closest('.tv-row').remove()" title="Remove">&times;</button>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <script>
+                                (function(){
+                                    let tvIdx = {{ count($tvRows) }};
+                                    document.getElementById('add-transport-vehicle-btn')?.addEventListener('click', function(){
+                                        const list = document.getElementById('transport-vehicles-list');
+                                        const row = document.createElement('div');
+                                        row.className = 'tv-row';
+                                        row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:8px;align-items:end;';
+                                        row.innerHTML = `
+                                            <div><small style="color:#64748b;">Vehicle (No.)</small><input type="text" name="transport_vehicles[${tvIdx}][vehicle_no]" placeholder="e.g. TKA-1234"></div>
+                                            <div><small style="color:#64748b;">Container No.</small><input type="text" class="tv-container-input" name="transport_vehicles[${tvIdx}][container_no]" placeholder="e.g. MSKU1234567"></div>
+                                            <div><small style="color:#64748b;">Driver Name</small><input type="text" name="transport_vehicles[${tvIdx}][driver_name]" placeholder="e.g. Muhammad Aslam"></div>
+                                            <div><small style="color:#64748b;">Driver Phone</small><input type="text" name="transport_vehicles[${tvIdx}][driver_phone]" placeholder="03XX-XXXXXXX"></div>
+                                            <button type="button" class="btn btn-danger btn-sm tv-remove-btn" onclick="this.closest('.tv-row').remove()" title="Remove">&times;</button>
+                                        `;
+                                        list.appendChild(row);
+                                        tvIdx++;
+                                    });
+                                })();
+                            </script>
                         </div>
                         <div class="field">
                             <label for="transport_demand_date">Demand Date</label>
                             <input type="date" id="transport_demand_date" name="transport_demand_date" value="{{ old('transport_demand_date', now()->toDateString()) }}">
-                        </div>
-                        <div class="field">
-                            <label for="transport_driver_name">Driver Name</label>
-                            <input type="text" id="transport_driver_name" name="transport_driver_name" value="{{ old('transport_driver_name', $existingTransport?->driver_name) }}" placeholder="e.g. Muhammad Aslam">
-                        </div>
-                        <div class="field">
-                            <label for="transport_driver_phone">Driver Phone</label>
-                            <input type="text" id="transport_driver_phone" name="transport_driver_phone" value="{{ old('transport_driver_phone', $existingTransport?->driver_phone) }}" placeholder="03XX-XXXXXXX">
                         </div>
                         <div class="field">
                             <label for="transport_date">Gate Out Date</label>
@@ -409,7 +458,8 @@
                             const portName = txt('port_name');
                             const portChg = num('port_charges');
 
-                            const containerNo = txt('transport_container_no') !== '-' ? txt('transport_container_no') : txt('shipline_container_no');
+                            const tvContainers = Array.from(document.querySelectorAll('.tv-container-input')).map(i => i.value.trim()).filter(Boolean);
+                            const containerNo = tvContainers.length ? tvContainers.join(', ') : txt('shipline_container_no');
                             const rows = [
                                 [custName, 'Customer (Job Order)', txt('description') + ' | Container: ' + containerNo, jobTotal],
                                 ['Customs', 'Custom Expense (PKR)', 'GD: ' + txt('gd_no'), customExp],

@@ -246,7 +246,43 @@ class JobOrderController extends Controller
 
     private function saveStages(Request $request, JobOrder $order): void
     {
-        if ($request->filled('transport_name') || $request->filled('transport_vehicle_id') || $request->filled('transport_driver_name') || $request->filled('transport_from') || $request->filled('transport_to')) {
+        $tvRows = collect($request->input('transport_vehicles', []))
+            ->filter(fn ($r) => !empty($r['vehicle_no']) || !empty($r['container_no']) || !empty($r['driver_name']) || !empty($r['driver_phone']))
+            ->values();
+
+        if ($tvRows->isNotEmpty()) {
+            $containers = $tvRows->pluck('container_no')->map(fn ($c) => trim((string) $c))->filter()->implode(', ');
+            if ($containers !== '') {
+                $order->update(['container_no' => $containers]);
+            }
+            $existingTransports = $order->transports()->get();
+            foreach ($tvRows as $i => $row) {
+                $transportData = [
+                    'transport_name' => $request->input('transport_name'),
+                    'transport_phone' => $request->input('transport_phone'),
+                    'transport_address' => $request->input('transport_address'),
+                    'driver_name' => !empty($row['driver_name']) ? $row['driver_name'] : 'TBD',
+                    'driver_phone' => $row['driver_phone'] ?? null,
+                    'from_location' => $request->input('transport_from') ?: 'Port',
+                    'to_location' => $request->input('transport_to') ?: 'Destination',
+                    'trip_date' => $request->input('transport_date') ?: $order->order_date,
+                    'fare_amount' => $i === 0 ? (float) ($request->input('transport_fare') ?: 0) : 0,
+                    'diesel_amount' => $i === 0 ? (float) ($request->input('transport_diesel') ?: 0) : 0,
+                    'other_expense' => $i === 0 ? (float) ($request->input('transport_other') ?: 0) : 0,
+                    'status' => $request->input('transport_gate_out_status', 'pending'),
+                    'notes' => $request->input('transport_notes'),
+                ];
+                if (isset($existingTransports[$i])) {
+                    $existingTransports[$i]->update($transportData);
+                } else {
+                    Transport::create(array_merge($transportData, [
+                        'trip_no' => next_number(Transport::class, 'trip_no', 'TR'),
+                        'job_order_id' => $order->id,
+                        'created_by' => auth()->id(),
+                    ]));
+                }
+            }
+        } elseif ($request->filled('transport_name') || $request->filled('transport_vehicle_id') || $request->filled('transport_driver_name') || $request->filled('transport_from') || $request->filled('transport_to')) {
             $transportData = [
                 'transport_name' => $request->input('transport_name'),
                 'transport_phone' => $request->input('transport_phone'),
