@@ -123,16 +123,28 @@
                         <div class="dd">{{ pkr($order->assessable_value ?? 0) }}</div>
                     </div>
                     <div class="dl-item">
+                        <div class="dt">Duty</div>
+                        <div class="dd">{{ pkr($order->duty ?? 0) }}</div>
+                    </div>
+                    <div class="dl-item">
                         <div class="dt">Insurance Company</div>
                         <div class="dd">{{ $order->insurance_company ?: '-' }}</div>
                     </div>
                     <div class="dl-item">
-                        <div class="dt">Insurance</div>
+                        <div class="dt">Insurance Premium</div>
                         <div class="dd">{{ pkr($order->insurance ?? 0) }}</div>
                     </div>
                     <div class="dl-item">
-                        <div class="dt">Duty</div>
-                        <div class="dd">{{ pkr($order->duty ?? 0) }}</div>
+                        <div class="dt">GD Weight</div>
+                        <div class="dd">{{ $order->gd_weight ?: '-' }}</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">Free Days</div>
+                        <div class="dd">{{ $order->free_days ?? '-' }}</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">Marka</div>
+                        <div class="dd">{{ $order->marka ?: '-' }}</div>
                     </div>
                     <div class="dl-item">
                         <div class="dt">Release Order Date</div>

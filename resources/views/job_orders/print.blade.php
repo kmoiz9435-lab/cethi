@@ -16,8 +16,8 @@
         <div><span>Border Agent:</span> {{ $order->border_agent ?: '-' }}</div>
         <div><span>Commodity:</span> {{ $order->commodity ?: '-' }}</div>
         <div><span>Assessment:</span> {{ pkr($order->assessable_value ?? 0) }}</div>
-        <div><span>Insurance:</span> {{ pkr($order->insurance ?? 0) }} @if($order->insurance_company) ({{ $order->insurance_company }}) @endif</div>
         <div><span>Duty:</span> {{ pkr($order->duty ?? 0) }}</div>
+        <div><span>Insurance Premium:</span> {{ pkr($order->insurance ?? 0) }} @if($order->insurance_company) ({{ $order->insurance_company }}) @endif</div>
         <div><span>Delivery Date:</span> {{ $order->delivery_date ? fmt_date($order->delivery_date) : '-' }}</div>
         <div><span>Status:</span> {{ status_label($order->status) }}</div>
         <div><span>Phone:</span> {{ $order->customer->phone ?? '-' }}</div>
