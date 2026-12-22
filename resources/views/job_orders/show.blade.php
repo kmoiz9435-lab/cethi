@@ -111,8 +111,16 @@
                         <div class="dd">{{ $order->vessel_eta ? fmt_date($order->vessel_eta) : '-' }}</div>
                     </div>
                     <div class="dl-item">
-                        <div class="dt">GD No. / Date</div>
-                        <div class="dd">{{ $order->gd_no ?: '-' }} {{ $order->gd_date ? '(' . fmt_date($order->gd_date) . ')' : '' }}</div>
+                        <div class="dt">GD No.</div>
+                        <div class="dd">{{ $order->gd_no ?: '-' }}</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">GD Date</div>
+                        <div class="dd">{{ $order->gd_date ? fmt_date($order->gd_date) : '-' }}</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">GD Status</div>
+                        <div class="dd">{{ ucfirst($order->gd_status ?? 'pending') }}</div>
                     </div>
                     <div class="dl-item">
                         <div class="dt">Commodity</div>
@@ -129,6 +137,10 @@
                     <div class="dl-item">
                         <div class="dt">Insurance Company</div>
                         <div class="dd">{{ $order->insurance_company ?: '-' }}</div>
+                    </div>
+                    <div class="dl-item">
+                        <div class="dt">Insurance Commission (%)</div>
+                        <div class="dd">{{ $order->insurance_commission_percent ?? 0 }}% ({{ pkr($order->insurance_commission_amount ?? 0) }})</div>
                     </div>
                     <div class="dl-item">
                         <div class="dt">Insurance Premium</div>

@@ -247,13 +247,11 @@ class JobOrderController extends Controller
     private function saveStages(Request $request, JobOrder $order): void
     {
         if ($request->filled('transport_name') || $request->filled('transport_vehicle_id') || $request->filled('transport_driver_name') || $request->filled('transport_from') || $request->filled('transport_to')) {
-            Transport::create([
-                'trip_no' => next_number(Transport::class, 'trip_no', 'TR'),
+            $transportData = [
                 'transport_name' => $request->input('transport_name'),
                 'transport_phone' => $request->input('transport_phone'),
                 'transport_address' => $request->input('transport_address'),
                 'vehicle_id' => $request->input('transport_vehicle_id') ?: null,
-                'job_order_id' => $order->id,
                 'driver_name' => $request->input('transport_driver_name') ?: 'TBD',
                 'driver_phone' => $request->input('transport_driver_phone'),
                 'from_location' => $request->input('transport_from') ?: 'Port',
@@ -262,10 +260,19 @@ class JobOrderController extends Controller
                 'fare_amount' => (float) ($request->input('transport_fare') ?: 0),
                 'diesel_amount' => (float) ($request->input('transport_diesel') ?: 0),
                 'other_expense' => (float) ($request->input('transport_other') ?: 0),
-                'status' => 'scheduled',
                 'notes' => $request->input('transport_notes'),
-                'created_by' => auth()->id(),
-            ]);
+            ];
+            $existingTransport = $order->transports()->first();
+            if ($existingTransport) {
+                $existingTransport->update($transportData);
+            } else {
+                Transport::create(array_merge($transportData, [
+                    'trip_no' => next_number(Transport::class, 'trip_no', 'TR'),
+                    'job_order_id' => $order->id,
+                    'status' => 'scheduled',
+                    'created_by' => auth()->id(),
+                ]));
+            }
         }
 
         if ($request->filled('port_container_no') || $request->filled('port_name') || (float) $request->input('port_charges') > 0) {

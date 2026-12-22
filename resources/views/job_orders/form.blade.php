@@ -35,12 +35,12 @@
                     <button type="button" class="btn btn-primary stage-tab" data-target="1">1. Job Order</button>
                     <button type="button" class="btn btn-outline stage-tab" data-target="2">2. GD Clearance</button>
                     <button type="button" class="btn btn-outline stage-tab" data-target="3">3. Shipline</button>
-                    <button type="button" class="btn btn-outline stage-tab" data-target="4">4. Transport</button>
-                    <button type="button" class="btn btn-outline stage-tab" data-target="5">5. Port</button>
+                    <button type="button" class="btn btn-outline stage-tab" data-target="4">4. Transport &amp; Port</button>
+                    <button type="button" class="btn btn-outline stage-tab" data-target="5">5. Final View</button>
                 </div>
 
                 <div class="stage-panel" data-stage="1">
-                <div class="form-grid">
+                <div class="form-grid cols-4">
                     <div class="field">
                         <label for="customer_id">Customer <span class="req">*</span></label>
                         <select id="customer_id" name="customer_id" required class="@error('customer_id') is-invalid @enderror">
@@ -59,16 +59,9 @@
                         @error('customer_id') <div class="error-text">{{ $message }}</div> @enderror
                     </div>
 
-                    <div class="field">
-                        <label for="status">Status <span class="req">*</span></label>
-                        <select id="status" name="status" required>
-                            @foreach($statuses as $st)
-                                <option value="{{ $st }}" @selected(old('status', $order->status) === $st)>{{ status_label($st) }}</option>
-                            @endforeach
-                        </select>
-                    </div>
+                    <input type="hidden" name="status" value="{{ old('status', $order->status ?? 'pending') }}">
 
-                    <div class="field col-2">
+                    <div class="field">
                         <label for="description">Description <span class="req">*</span></label>
                         <textarea id="description" name="description" required placeholder="Maal ki tafseel, e.g. Steel Fabrication, Container Loading...">{{ old('description', $order->description) }}</textarea>
                         @error('description') <div class="error-text">{{ $message }}</div> @enderror
@@ -158,6 +151,7 @@
                 <div class="stage-panel" data-stage="2" style="display:none;">
                     <p style="margin-bottom:12px;color:#6b7280;font-size:0.9rem;">GD Clearance details (status set karke aap Next step par ja sakte hain ya yahin save kar sakte hain):</p>
                     <div class="form-grid cols-4">
+                        @php $existingTransport = $order->exists ? $order->transports->first() : null; @endphp
                         <div class="field">
                             <label for="gd_no">GD No.</label>
                             <input type="text" id="gd_no" name="gd_no" value="{{ old('gd_no', $order->gd_no) }}" placeholder="e.g. KAPE-HC-12345">
@@ -267,8 +261,9 @@
 
                 <div class="stage-panel" data-stage="4" style="display:none;">
                     <p style="margin-bottom:12px;color:#6b7280;font-size:0.9rem;">Transport details (optional — agar abhi entry nahi karni to skip kar sakte hain):</p>
-                    <div class="form-grid">
-                        <div class="field col-2">
+                    <div class="form-grid cols-4">
+                        @php $existingTransport = $order->exists ? $order->transports->first() : null; @endphp
+                        <div class="field">
                             <label for="saved_transport_select">Select Saved Transport (optional)</label>
                             <select id="saved_transport_select">
                                 <option value="">-- Select Saved Transport --</option>
@@ -285,15 +280,15 @@
                         <div class="col-2" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
                             <div class="field" style="margin:0;">
                                 <label for="transport_name">Transport Name</label>
-                                <input type="text" id="transport_name" name="transport_name" value="{{ old('transport_name') }}" placeholder="e.g. Al-Madina Goods Transport">
+                                <input type="text" id="transport_name" name="transport_name" value="{{ old('transport_name', $existingTransport?->transport_name) }}" placeholder="e.g. Al-Madina Goods Transport">
                             </div>
                             <div class="field" style="margin:0;">
                                 <label for="transport_phone">Transport Phone</label>
-                                <input type="text" id="transport_phone" name="transport_phone" value="{{ old('transport_phone') }}" placeholder="03XX-XXXXXXX">
+                                <input type="text" id="transport_phone" name="transport_phone" value="{{ old('transport_phone', $existingTransport?->transport_phone) }}" placeholder="03XX-XXXXXXX">
                             </div>
                             <div class="field" style="margin:0;">
                                 <label for="transport_address">Transport Address</label>
-                                <input type="text" id="transport_address" name="transport_address" value="{{ old('transport_address') }}" placeholder="e.g. Mauripur Road, Karachi">
+                                <input type="text" id="transport_address" name="transport_address" value="{{ old('transport_address', $existingTransport?->transport_address) }}" placeholder="e.g. Mauripur Road, Karachi">
                             </div>
                         </div>
                         <div class="field">
@@ -306,15 +301,15 @@
                         </div>
                         <div class="field">
                             <label for="transport_driver_name">Driver Name</label>
-                            <input type="text" id="transport_driver_name" name="transport_driver_name" value="{{ old('transport_driver_name') }}" placeholder="e.g. Muhammad Aslam">
+                            <input type="text" id="transport_driver_name" name="transport_driver_name" value="{{ old('transport_driver_name', $existingTransport?->driver_name) }}" placeholder="e.g. Muhammad Aslam">
                         </div>
                         <div class="field">
                             <label for="transport_driver_phone">Driver Phone</label>
-                            <input type="text" id="transport_driver_phone" name="transport_driver_phone" value="{{ old('transport_driver_phone') }}" placeholder="03XX-XXXXXXX">
+                            <input type="text" id="transport_driver_phone" name="transport_driver_phone" value="{{ old('transport_driver_phone', $existingTransport?->driver_phone) }}" placeholder="03XX-XXXXXXX">
                         </div>
                         <div class="field">
                             <label for="transport_date">Gate Out Date</label>
-                            <input type="date" id="transport_date" name="transport_date" value="{{ old('transport_date', now()->toDateString()) }}">
+                            <input type="date" id="transport_date" name="transport_date" value="{{ old('transport_date', $existingTransport?->trip_date ? \Illuminate\Support\Carbon::parse($existingTransport->trip_date)->toDateString() : now()->toDateString()) }}">
                         </div>
                         <div class="field">
                             <label for="transport_from">From Location (Port)</label>
@@ -348,11 +343,9 @@
                             <input type="text" id="transport_notes" name="transport_notes" value="{{ old('transport_notes') }}" placeholder="Optional...">
                         </div>
                     </div>
-                </div>
-
-                <div class="stage-panel" data-stage="5" style="display:none;">
-                    <p style="margin-bottom:12px;color:#6b7280;font-size:0.9rem;">Port entry details (optional — agar abhi entry nahi karni to skip kar sakte hain):</p>
-                    <div class="form-grid">
+                    <hr style="margin:18px 0;border:none;border-top:1px solid #e5e7eb;">
+                    <p style="margin-bottom:12px;color:#6b7280;font-size:0.9rem;font-weight:600;">Port Entry &amp; Charges (optional):</p>
+                    <div class="form-grid cols-4">
                         <div class="field">
                             <label for="port_entry_type">Entry Type</label>
                             <select id="port_entry_type" name="port_entry_type">
@@ -393,6 +386,91 @@
                             <input type="text" id="port_description" name="port_description" value="{{ old('port_description') }}" placeholder="Optional...">
                         </div>
                     </div>
+                </div>
+
+                <div class="stage-panel" data-stage="5" style="display:none;">
+                    <p style="margin-bottom:10px;color:#6b7280;font-size:0.9rem;">Final Summary (Excel View — kis ke paas kya aur kitna commission/amount hai):</p>
+                    <div class="table-wrap">
+                        <table class="tbl" style="border:1px solid #e2e7f0;font-size:12.5px;">
+                            <thead>
+                                <tr>
+                                    <th>Party / Account</th>
+                                    <th>Category</th>
+                                    <th>Details</th>
+                                    <th class="text-end">Amount (PKR)</th>
+                                    <th class="text-end">Commission (PKR)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="final-summary-body"></tbody>
+                            <tfoot id="final-summary-foot"></tfoot>
+                        </table>
+                    </div>
+                    <script>
+                        function refreshFinalSummary() {
+                            const num = (id) => parseFloat(document.getElementById(id)?.value || 0) || 0;
+                            const txt = (id) => {
+                                const el = document.getElementById(id);
+                                if (!el) return '-';
+                                if (el.tagName === 'SELECT') return el.options[el.selectedIndex]?.text || '-';
+                                return el.value || '-';
+                            };
+                            const fmt = (v) => 'PKR ' + Number(v).toLocaleString('en-US', {minimumFractionDigits: 0, maximumFractionDigits: 2});
+
+                            const custName = txt('customer_id');
+                            const jobTotal = num('qty') * num('rate');
+                            const duty = num('duty');
+                            const customExp = num('custom_expense');
+                            const insComp = txt('insurance_company');
+                            const insPrem = num('insurance');
+                            const insPct = num('insurance_commission_percent');
+                            const insComm = insPrem * insPct / 100;
+
+                            const shipLine = txt('shipline_shipping_line_id');
+                            const doPay = num('do_payment_amount');
+                            const depAmt = num('shipline_deposit_amount');
+                            const paidBy = txt('shipline_paid_by');
+                            const invName = txt('shipline_investor_id');
+                            const invPct = num('shipline_investor_commission_pct');
+                            const invComm = (document.getElementById('shipline_paid_by')?.value === 'investor') ? (depAmt * invPct / 100) : 0;
+
+                            const trName = txt('transport_name');
+                            const trFare = num('transport_fare');
+                            const trDiesel = num('transport_diesel');
+                            const trOther = num('transport_other');
+                            const trTotal = trFare + trDiesel + trOther;
+
+                            const portName = txt('port_name');
+                            const portChg = num('port_charges');
+
+                            const rows = [
+                                [custName, 'Customer (Job Order)', txt('description'), jobTotal, 0],
+                                ['Customs / GD', 'Duty & Custom Expense', 'GD: ' + txt('gd_no'), duty + customExp, 0],
+                                [insComp, 'Insurance', 'Premium (' + insPct + '% comm)', insPrem, insComm],
+                                [shipLine, 'Shipline (DO & Deposit)', 'Paid By: ' + paidBy, doPay + depAmt, 0],
+                            ];
+                            if (document.getElementById('shipline_paid_by')?.value === 'investor') {
+                                rows.push([invName, 'Investor Commission', invPct + '% on Deposit ' + fmt(depAmt), 0, invComm]);
+                            }
+                            rows.push(
+                                [trName, 'Transport', 'Fare + Diesel + Other', trTotal, 0],
+                                [portName, 'Port Charges', txt('port_entry_type'), portChg, 0]
+                            );
+
+                            const body = document.getElementById('final-summary-body');
+                            const foot = document.getElementById('final-summary-foot');
+                            if (!body || !foot) return;
+
+                            let sumAmt = 0, sumComm = 0;
+                            body.innerHTML = rows.map(([p, c, d, a, cm]) => {
+                                sumAmt += a; sumComm += cm;
+                                return `<tr><td><b>${p}</b></td><td>${c}</td><td class="muted">${d}</td><td class="text-end num">${fmt(a)}</td><td class="text-end num">${fmt(cm)}</td></tr>`;
+                            }).join('');
+                            foot.innerHTML = `<tr><td colspan="3" class="text-end">Total</td><td class="text-end num">${fmt(sumAmt)}</td><td class="text-end num">${fmt(sumComm)}</td></tr>`;
+                        }
+                        document.querySelectorAll('.stage-tab').forEach(btn => {
+                            btn.addEventListener('click', () => { if (btn.dataset.target === '5') refreshFinalSummary(); });
+                        });
+                    </script>
                 </div>
 
                 <div class="stage-panel" data-stage="3" style="display:none;">
