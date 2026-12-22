@@ -86,9 +86,10 @@
                         <div class="dt">Return Status / Detention</div>
                         @php
                             $freeDaysVal = (int) ($deposit->free_days ?? $deposit->jobOrder?->free_days ?? 0);
+                            $baseDate = $deposit->jobOrder?->vessel_eta ?? $deposit->deposit_date;
                             $lateDaysVal = (int) ($deposit->detention_days ?? 0);
-                            if ($lateDaysVal === 0 && $deposit->empty_return_date && $deposit->deposit_date && $freeDaysVal > 0) {
-                                $due = \Illuminate\Support\Carbon::parse($deposit->deposit_date)->addDays($freeDaysVal);
+                            if ($lateDaysVal === 0 && $deposit->empty_return_date && $baseDate && $freeDaysVal > 0) {
+                                $due = \Illuminate\Support\Carbon::parse($baseDate)->addDays($freeDaysVal);
                                 $ret = \Illuminate\Support\Carbon::parse($deposit->empty_return_date);
                                 if ($ret->gt($due)) {
                                     $lateDaysVal = $due->diffInDays($ret);
