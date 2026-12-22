@@ -83,8 +83,28 @@
                         <div class="dd">{{ $deposit->free_days ?? 0 }} days @ {{ pkr($deposit->detention_rate_per_day ?? 0) }}/day</div>
                     </div>
                     <div class="dl-item">
-                        <div class="dt">Detention</div>
-                        <div class="dd">{{ $deposit->detention_days ?? 0 }} days ({{ pkr($deposit->detention_amount ?? 0) }})</div>
+                        <div class="dt">Return Status / Detention</div>
+                        @php
+                            $freeDaysVal = (int) ($deposit->free_days ?? $deposit->jobOrder?->free_days ?? 0);
+                            $lateDaysVal = (int) ($deposit->detention_days ?? 0);
+                            if ($lateDaysVal === 0 && $deposit->empty_return_date && $deposit->deposit_date && $freeDaysVal > 0) {
+                                $due = \Illuminate\Support\Carbon::parse($deposit->deposit_date)->addDays($freeDaysVal);
+                                $ret = \Illuminate\Support\Carbon::parse($deposit->empty_return_date);
+                                if ($ret->gt($due)) {
+                                    $lateDaysVal = $due->diffInDays($ret);
+                                }
+                            }
+                        @endphp
+                        <div class="dd">
+                            @if($lateDaysVal > 0)
+                                <span class="badge badge-red">Late by {{ $lateDaysVal }} days</span>
+                            @elseif($deposit->empty_return_date)
+                                <span class="badge badge-green">On Time</span>
+                            @else
+                                <span class="badge badge-gray">Pending Return</span>
+                            @endif
+                            ({{ pkr($deposit->detention_amount ?? 0) }})
+                        </div>
                     </div>
                     <div class="dl-item">
                         <div class="dt">Paid By (Source)</div>
@@ -173,6 +193,14 @@
                                 <input type="date" id="refund_date" name="refund_date" value="{{ old('refund_date', $deposit->refund_date ? \Illuminate\Support\Carbon::parse($deposit->refund_date)->toDateString() : '') }}">
                             </div>
                             <div class="field">
+                                <label for="late_days_input">Late Days</label>
+                                <input type="number" id="late_days_input" min="0" step="1" value="{{ $lateDaysVal ?? 0 }}" placeholder="e.g. 5">
+                            </div>
+                            <div class="field">
+                                <label for="per_day_rate_input">Per Day Rate (PKR)</label>
+                                <input type="number" id="per_day_rate_input" min="0" step="0.01" value="{{ (float) ($deposit->detention_rate_per_day ?? 0) }}" placeholder="e.g. 2000">
+                            </div>
+                            <div class="field">
                                 <label for="deduction_amount_input">Deduction Amount (PKR)</label>
                                 <input type="number" id="deduction_amount_input" min="0" max="{{ (float) $deposit->deposit_amount }}" step="0.01" value="{{ max(0, (float) $deposit->deposit_amount - (float) ($deposit->refund_amount ?? $deposit->deposit_amount)) }}" placeholder="e.g. 20000">
                                 <div class="hint">Jitna deduction kat raha hai wo likhein (e.g. 20,000) — Refund khud calculate ho jayega.</div>
@@ -204,6 +232,20 @@
                             const dedInput = document.getElementById('deduction_amount_input');
                             const refInput = document.getElementById('refund_amount');
                             if (!dedInput || !refInput) return;
+
+                            const lateInput = document.getElementById('late_days_input');
+                            const rateInput = document.getElementById('per_day_rate_input');
+                            const calcLate = () => {
+                                const days = parseFloat(lateInput?.value || 0) || 0;
+                                const rate = parseFloat(rateInput?.value || 0) || 0;
+                                if (days > 0 && rate > 0) {
+                                    const ded = Math.min(total, days * rate);
+                                    dedInput.value = ded.toFixed(2);
+                                    refInput.value = Math.max(0, total - ded).toFixed(2);
+                                }
+                            };
+                            lateInput?.addEventListener('input', calcLate);
+                            rateInput?.addEventListener('input', calcLate);
 
                             dedInput.addEventListener('input', () => {
                                 const ded = Math.min(total, Math.max(0, parseFloat(dedInput.value || 0)));
