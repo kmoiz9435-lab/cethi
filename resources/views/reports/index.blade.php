@@ -854,7 +854,13 @@
                                 <td class="text-end num">{{ pkr($pCost) }}</td>
                                 <td class="text-end num">{{ pkr($eCost) }}</td>
                                 <td class="text-end num strong {{ $profit < 0 ? 'v-red' : 'v-green' }}">{{ pkr($profit) }}</td>
-                                <td>{!! status_badge($o->status) !!}</td>
+                                <td>
+                                    @if($o->transports->first()?->status === 'gate_out')
+                                        <span class="badge badge-green">Gate Out</span>
+                                    @else
+                                        {!! status_badge($o->status) !!}
+                                    @endif
+                                </td>
                                 <td class="no-print" style="display:flex;gap:6px;">
                                     <a class="btn btn-outline btn-sm" href="{{ route('job-orders.show', $o) }}">View</a>
                                     <a class="btn btn-outline btn-sm" href="{{ route('job-orders.bill', $o) }}" target="_blank">Bill</a>
@@ -1258,7 +1264,13 @@
                                 <td>{{ fmt_date($tr->trip_date) }}</td>
                                 <td class="text-end num">{{ pkr($tr->fare_amount) }}</td>
                                 <td class="text-end num">{{ pkr($tr->other_expense) }}</td>
-                                <td>{!! status_badge($tr->status) !!}</td>
+                                <td>
+                                    @if($tr->status === 'gate_out')
+                                        <span class="badge badge-green">Gate Out</span>
+                                    @else
+                                        {!! status_badge($tr->status) !!}
+                                    @endif
+                                </td>
                                 <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('transport.print', $tr) }}" target="_blank">Invoice</a></td>
                             </tr>
                         @empty

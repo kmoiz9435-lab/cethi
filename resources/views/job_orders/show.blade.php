@@ -5,7 +5,7 @@
 @section('content')
     <div class="page-head">
         <div>
-            <h2>Job Order {{ $order->order_no }} {!! status_badge($order->status) !!}</h2>
+            <h2>Job Order {{ $order->order_no }} @if($order->transports->first()?->status === 'gate_out')<span class="badge badge-green">Gate Out</span>@else{!! status_badge($order->status) !!}@endif</h2>
             <p>{{ $order->customer->name ?? '-' }} · {{ fmt_date($order->order_date) }}</p>
         </div>
         <div class="head-actions">
@@ -277,7 +277,7 @@
                             <td>{{ $trip->driver_name ?: '-' }}</td>
                             <td class="nowrap">{{ fmt_date($trip->trip_date) }}</td>
                             <td class="text-end num">{{ pkr($trip->totalCost()) }}</td>
-                            <td>{!! status_badge($trip->status) !!}</td>
+                            <td>@if($trip->status === 'gate_out')<span class="badge badge-green">Gate Out</span>@else{!! status_badge($trip->status) !!}@endif</td>
                         </tr>
                     @empty
                         <tr><td colspan="7" class="empty-row">Koi transport trip link nahi.</td></tr>
