@@ -338,52 +338,13 @@
                             <label for="transport_other">Other Expense (PKR)</label>
                             <input type="number" id="transport_other" name="transport_other" min="0" step="0.01" value="{{ old('transport_other', 0) }}">
                         </div>
-                        <div class="field col-2">
-                            <label for="transport_notes">Transport Notes</label>
-                            <input type="text" id="transport_notes" name="transport_notes" value="{{ old('transport_notes') }}" placeholder="Optional...">
-                        </div>
-                    </div>
-                    <hr style="margin:18px 0;border:none;border-top:1px solid #e5e7eb;">
-                    <p style="margin-bottom:12px;color:#6b7280;font-size:0.9rem;font-weight:600;">Port Entry &amp; Charges (optional):</p>
-                    <div class="form-grid cols-4">
-                        <div class="field">
-                            <label for="port_entry_type">Entry Type</label>
-                            <select id="port_entry_type" name="port_entry_type">
-                                <option value="gate_in" @selected(old('port_entry_type') === 'gate_in')>Gate In</option>
-                                <option value="gate_out" @selected(old('port_entry_type') === 'gate_out')>Gate Out</option>
-                                <option value="loading" @selected(old('port_entry_type') === 'loading')>Loading</option>
-                                <option value="unloading" @selected(old('port_entry_type') === 'unloading')>Unloading</option>
-                                <option value="inspection" @selected(old('port_entry_type') === 'inspection')>Inspection</option>
-                            </select>
-                        </div>
-                        <div class="field">
-                            <label for="port_container_no">Container No</label>
-                            <input type="text" id="port_container_no" name="port_container_no" value="{{ old('port_container_no') }}" placeholder="e.g. MSKU1234567">
-                        </div>
-                        <div class="field">
-                            <label for="port_shipping_line_id">Shipping Line</label>
-                            <select id="port_shipping_line_id" name="port_shipping_line_id">
-                                <option value="">-- Select Shipping Line --</option>
-                                @foreach($shippingLines as $sl)
-                                    <option value="{{ $sl->id }}" @selected(old('port_shipping_line_id') == $sl->id)>{{ $sl->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="field">
-                            <label for="port_name">Port Name</label>
-                            <input type="text" id="port_name" name="port_name" value="{{ old('port_name') }}" placeholder="e.g. KICT / QICT / SAPT">
-                        </div>
-                        <div class="field">
-                            <label for="port_date">Entry Date</label>
-                            <input type="date" id="port_date" name="port_date" value="{{ old('port_date', now()->toDateString()) }}">
-                        </div>
                         <div class="field">
                             <label for="port_charges">Port Charges (PKR)</label>
-                            <input type="number" id="port_charges" name="port_charges" min="0" step="0.01" value="{{ old('port_charges', 0) }}">
+                            <input type="number" id="port_charges" name="port_charges" min="0" step="0.01" value="{{ old('port_charges', $order->exists ? ($order->portEntries->first()?->charges ?? 0) : 0) }}">
                         </div>
-                        <div class="field col-2">
-                            <label for="port_description">Port Description</label>
-                            <input type="text" id="port_description" name="port_description" value="{{ old('port_description') }}" placeholder="Optional...">
+                        <div class="field">
+                            <label for="transport_notes">Transport Notes</label>
+                            <input type="text" id="transport_notes" name="transport_notes" value="{{ old('transport_notes') }}" placeholder="Optional...">
                         </div>
                     </div>
                 </div>
@@ -444,16 +405,18 @@
 
                             const rows = [
                                 [custName, 'Customer (Job Order)', txt('description'), jobTotal, 0],
-                                ['Customs / GD', 'Duty & Custom Expense', 'GD: ' + txt('gd_no'), duty + customExp, 0],
-                                [insComp, 'Insurance', 'Premium (' + insPct + '% comm)', insPrem, insComm],
-                                [shipLine, 'Shipline (DO & Deposit)', 'Paid By: ' + paidBy, doPay + depAmt, 0],
+                                ['Customs', 'Duty (PKR)', 'GD: ' + txt('gd_no'), duty, 0],
+                                ['Customs', 'Custom Expense (PKR)', 'GD Clearance Expense', customExp, 0],
+                                [insComp, 'Insurance Premium', insPct + '% Commission', insPrem, insComm],
+                                [shipLine, 'DO Payment (PKR)', 'Shipline DO', doPay, 0],
+                                [shipLine, 'Security Deposit (PKR)', 'Paid By: ' + paidBy, depAmt, 0],
                             ];
                             if (document.getElementById('shipline_paid_by')?.value === 'investor') {
-                                rows.push([invName, 'Investor Commission', invPct + '% on Deposit ' + fmt(depAmt), 0, invComm]);
+                                rows.push([invName, 'Investor Commission', fmt(depAmt) + ' @ ' + invPct + '%', 0, invComm]);
                             }
                             rows.push(
-                                [trName, 'Transport', 'Fare + Diesel + Other', trTotal, 0],
-                                [portName, 'Port Charges', txt('port_entry_type'), portChg, 0]
+                                [trName, 'Transport', 'Fare (' + fmt(trFare) + ') + Diesel (' + fmt(trDiesel) + ') + Other (' + fmt(trOther) + ')', trTotal, 0],
+                                ['Port', 'Port Charges (PKR)', 'Port Expense', portChg, 0]
                             );
 
                             const body = document.getElementById('final-summary-body');
