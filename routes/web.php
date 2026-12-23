@@ -172,6 +172,8 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/vouchers/create', [VoucherController::class, 'create'])->name('vouchers.create');
         Route::post('/vouchers', [VoucherController::class, 'store'])->name('vouchers.store');
+        Route::get('/accounting/journals/create', [VoucherController::class, 'createJournal'])->name('accounting.journals.create');
+        Route::post('/accounting/journals', [VoucherController::class, 'storeJournal'])->name('accounting.journals.store');
         Route::get('/vouchers/{voucher}/edit', [VoucherController::class, 'edit'])->name('vouchers.edit');
         Route::put('/vouchers/{voucher}', [VoucherController::class, 'update'])->name('vouchers.update');
         Route::delete('/vouchers/{voucher}', [VoucherController::class, 'destroy'])->name('vouchers.destroy');

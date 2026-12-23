@@ -48,11 +48,12 @@
             </form>
         </div>
         <div class="card-body p0">
-            <div class="table-wrap">
+            <div class="table-wrap" style="overflow:visible;">
                 <table class="tbl">
                     <thead>
                     <tr>
                         <th>#</th>
+                        <th>Date</th>
                         <th>Job Order No.</th>
                         <th>Customer</th>
                         <th>Description</th>
@@ -60,9 +61,9 @@
                         <th>Container No.</th>
                         <th>Packages</th>
                         <th>Vessel</th>
-                        <th>Status</th>
                         <th>DO Status</th>
-                        <th>Date</th>
+                        <th>RO</th>
+                        <th>Status</th>
                         <th class="text-end">Action</th>
                     </tr>
                     </thead>
@@ -70,18 +71,29 @@
                     @forelse($orders as $order)
                         <tr>
                             <td class="muted">{{ $orders->firstItem() + $loop->index }}</td>
+                            <td class="nowrap">{{ fmt_date($order->order_date) }}</td>
                             <td><a class="link" href="{{ route('job-orders.show', $order) }}">{{ $order->order_no }}</a></td>
                             <td>{{ $order->customer->name ?? '-' }}</td>
                             <td>{{ \Illuminate\Support\Str::limit($order->description, 34) }}</td>
                             <td>{{ $order->bl_no ?: '-' }}</td>
-                            <td>{{ $order->container_no ?: '-' }}</td>
-                            <td>{{ $order->no_of_packages ?: '-' }}</td>
-                            <td>{{ $order->vessel_name ?: '-' }}</td>
-                            <td>
-                                @if($order->transports->first()?->status === 'gate_out')
-                                    <span class="badge badge-green">Gate Out</span>
+                            <td style="white-space:normal;min-width:130px;">
+                                @php
+                                    $cNos = array_values(array_filter(array_map('trim', explode(',', (string) ($order->container_no ?: ($order->deposits->first()?->container_no ?? ''))))));
+                                @endphp
+                                @if(count($cNos))
+                                    @foreach($cNos as $cn)
+                                        <div>{{ $cn }}</div>
+                                    @endforeach
                                 @else
-                                    {!! status_badge($order->status) !!}
+                                    -
+                                @endif
+                            </td>
+                            <td>{{ $order->no_of_packages ?: '-' }}</td>
+                            <td>
+                                {{ $order->vessel_name ?: '-' }}
+                                @if($order->vessel_eta)
+                                    @php $etaArrived = \Illuminate\Support\Carbon::parse($order->vessel_eta)->startOfDay()->lte(now()->startOfDay()); @endphp
+                                    <div class="small" style="font-weight:700;color:{{ $etaArrived ? '#059669' : '#dc2626' }};">{{ fmt_date($order->vessel_eta) }}</div>
                                 @endif
                             </td>
                             <td>
@@ -91,19 +103,35 @@
                                     <span style="color:#dc2626;font-weight:600;font-size:0.82rem;">DO Pending</span>
                                 @endif
                             </td>
-                            <td class="nowrap">{{ fmt_date($order->order_date) }}</td>
                             <td>
-                                <div class="row-actions" style="justify-content:flex-end">
-                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('job-orders.print', $order) }}" target="_blank" title="Print / PDF">@include('partials.icon', ['name' => 'print'])</a>
-                                    <a class="btn btn-dark btn-sm nowrap" href="{{ route('job-orders.bill', $order) }}" title="Bill / Expense Sheet">@include('partials.icon', ['name' => 'money']) Bill / Expense Sheet</a>
-                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('job-orders.show', $order) }}" title="View">@include('partials.icon', ['name' => 'eye'])</a>
-                                    @if(auth()->user()->canEdit())
-                                        <a class="btn btn-outline btn-icon btn-sm" href="{{ route('job-orders.edit', $order) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>
-                                        <form class="inline" method="POST" action="{{ route('job-orders.destroy', $order) }}" data-confirm="Job Order {{ $order->order_no }} delete karna hai?">
-                                            @csrf @method('DELETE')
-                                            <button class="btn btn-danger btn-icon btn-sm" type="submit" title="Delete">@include('partials.icon', ['name' => 'trash'])</button>
-                                        </form>
-                                    @endif
+                                @if(($order->release_order_status ?? 'pending') === 'cleared')
+                                    <span style="color:#059669;font-weight:600;font-size:0.82rem;">RO Cleared</span>
+                                @else
+                                    <span style="color:#dc2626;font-weight:600;font-size:0.82rem;">RO Pending</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if($order->transports->first()?->status === 'gate_out')
+                                    <span class="badge badge-green">Gate Out</span>
+                                @else
+                                    {!! status_badge($order->status) !!}
+                                @endif
+                            </td>
+                            <td class="text-end">
+                                <div class="dropdown" style="display:inline-block;">
+                                    <button type="button" class="btn btn-outline btn-sm" data-dropdown-toggle>Actions &#9662;</button>
+                                    <div class="dropdown-menu" style="right:0;left:auto;min-width:170px;text-align:left;">
+                                        <a class="dropdown-item" href="{{ route('job-orders.print', $order) }}" target="_blank">@include('partials.icon', ['name' => 'print']) Print / PDF</a>
+                                        <a class="dropdown-item" href="{{ route('job-orders.bill', $order) }}">@include('partials.icon', ['name' => 'money']) Bill / Expense Sheet</a>
+                                        <a class="dropdown-item" href="{{ route('job-orders.show', $order) }}">@include('partials.icon', ['name' => 'eye']) View</a>
+                                        @if(auth()->user()->canEdit())
+                                            <a class="dropdown-item" href="{{ route('job-orders.edit', $order) }}">@include('partials.icon', ['name' => 'edit']) Edit</a>
+                                            <form method="POST" action="{{ route('job-orders.destroy', $order) }}" data-confirm="Job Order {{ $order->order_no }} delete karna hai?">
+                                                @csrf @method('DELETE')
+                                                <button class="dropdown-item" type="submit" style="color:#dc2626;width:100%;text-align:left;background:none;border:none;cursor:pointer;">@include('partials.icon', ['name' => 'trash']) Delete</button>
+                                            </form>
+                                        @endif
+                                    </div>
                                 </div>
                             </td>
                         </tr>

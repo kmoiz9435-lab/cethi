@@ -152,57 +152,6 @@
         </div>
 
         <div>
-            @if(auth()->user()->canEdit())
-                <div class="card">
-                    <div class="card-head">
-                        <div class="card-title">@include('partials.icon', ['name' => 'plus']) Add Payment</div>
-                    </div>
-                    <div class="card-body">
-                        <form method="POST" action="{{ route('customers.payments.store', $customer) }}">
-                            @csrf
-                            <div class="form-grid">
-                                <div class="field">
-                                    <label for="amount">Amount (PKR) <span class="req">*</span></label>
-                                    <input type="number" id="amount" name="amount" min="0.01" step="0.01" required value="{{ old('amount') }}">
-                                </div>
-                                <div class="field">
-                                    <label for="payment_date">Date <span class="req">*</span></label>
-                                    <input type="date" id="payment_date" name="payment_date" required value="{{ old('payment_date', now()->toDateString()) }}">
-                                </div>
-                                <div class="field">
-                                    <label for="method">Method <span class="req">*</span></label>
-                                    <select id="method" name="method" required>
-                                        @foreach(['Cash', 'Bank Transfer', 'Cheque', 'Online'] as $m)
-                                            <option value="{{ $m }}" @selected(old('method') === $m)>{{ $m }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                                <div class="field">
-                                    <label for="job_order_id">Job Order (optional)</label>
-                                    <select id="job_order_id" name="job_order_id">
-                                        <option value="">-- General Payment --</option>
-                                        @foreach($orders as $o)
-                                            <option value="{{ $o->id }}" @selected(old('job_order_id') == $o->id)>{{ $o->order_no }} – {{ pkr($o->total_amount) }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                                <div class="field">
-                                    <label for="reference">Reference (optional)</label>
-                                    <input type="text" id="reference" name="reference" value="{{ old('reference') }}" placeholder="Cheque no / Txn id">
-                                </div>
-                                <div class="field">
-                                    <label for="notes">Notes</label>
-                                    <input type="text" id="notes" name="notes" value="{{ old('notes') }}" placeholder="Short note">
-                                </div>
-                            </div>
-                            <div class="form-actions">
-                                <button type="submit" class="btn btn-primary">Save Payment</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            @endif
-
             <div class="card">
                 <div class="card-head">
                     <div class="card-title">@include('partials.icon', ['name' => 'customers']) Customer Info</div>

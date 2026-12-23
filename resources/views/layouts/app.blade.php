@@ -112,7 +112,17 @@
     $pendingDeposits = \App\Models\SecurityDeposit::whereIn('status', ['pending', 'partial'])->count();
     $pendingOrders = \App\Models\JobOrder::where('status', 'pending')->count();
     $pendingDo = \App\Models\JobOrder::where('do_status', 'pending')->count();
-    $notifCount = $pendingDeposits + $pendingOrders + $pendingDo;
+    $dueDeposits = \App\Models\SecurityDeposit::with('shippingLine')
+        ->where('status', '!=', 'refunded')
+        ->where(function ($q) {
+            $q->whereNull('paid_by')->orWhere('paid_by', '!=', 'investor');
+        })
+        ->whereNotNull('empty_return_date')
+        ->whereDate('empty_return_date', '<=', now()->addDay()->toDateString())
+        ->orderBy('empty_return_date')
+        ->limit(10)
+        ->get();
+    $notifCount = $pendingDeposits + $pendingOrders + $pendingDo + $dueDeposits->count();
     $companyName = setting('company_name', 'Sethi Brothers');
 @endphp
 
@@ -258,6 +268,15 @@
                     </button>
                     <div class="dropdown-menu wide">
                         <div class="dropdown-head">Notifications</div>
+                        @foreach($dueDeposits as $dep)
+                            <a class="dropdown-note" href="{{ route('deposits.show', $dep) }}">
+                                <span class="dot" style="background:#f59e0b"></span>
+                                <div>
+                                    <strong>{{ $dep->deposit_no }}</strong> ({{ $dep->shippingLine->name ?? 'Shipline' }})<br>
+                                    <small class="muted">{{ pkr($dep->outstanding()) }} uthane hain &middot; {{ fmt_date($dep->empty_return_date) }}</small>
+                                </div>
+                            </a>
+                        @endforeach
                         @if($pendingDeposits > 0)
                             <a class="dropdown-note" href="{{ route('deposits.index', ['status' => 'pending']) }}">
                                 <span class="dot"></span>

@@ -95,6 +95,46 @@
                         @error('bl_no') <div class="error-text">{{ $message }}</div> @enderror
                     </div>
 
+                    <div class="field">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                            <label style="margin:0;">Container No.(s)</label>
+                            <button type="button" class="btn btn-outline btn-sm" id="add-jo-container-btn" style="padding:2px 8px;font-size:11px;">+ Add</button>
+                        </div>
+                        <input type="hidden" id="container_no" name="container_no" value="{{ old('container_no', $order->container_no) }}">
+                        <div id="jo-containers-list" style="display:flex;flex-direction:column;gap:5px;">
+                            @php
+                                $joContainers = array_values(array_filter(array_map('trim', explode(',', (string) old('container_no', $order->container_no)))));
+                                if (empty($joContainers)) $joContainers = [''];
+                            @endphp
+                            @foreach($joContainers as $jc)
+                                <div class="jo-c-row" style="display:flex;gap:4px;">
+                                    <input type="text" class="jo-container-input" value="{{ $jc }}" placeholder="e.g. MSKU1234567" oninput="syncJoContainers()">
+                                    <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('.jo-c-row').remove();syncJoContainers();" title="Remove">&times;</button>
+                                </div>
+                            @endforeach
+                        </div>
+                        <script>
+                            function syncJoContainers() {
+                                const vals = Array.from(document.querySelectorAll('.jo-container-input')).map(i => i.value.trim()).filter(Boolean);
+                                const hidden = document.getElementById('container_no');
+                                if (hidden) hidden.value = vals.join(', ');
+                                const tvInputs = document.querySelectorAll('.tv-container-input');
+                                vals.forEach((v, idx) => {
+                                    if (tvInputs[idx]) tvInputs[idx].value = v;
+                                });
+                            }
+                            document.getElementById('add-jo-container-btn')?.addEventListener('click', function() {
+                                const list = document.getElementById('jo-containers-list');
+                                const row = document.createElement('div');
+                                row.className = 'jo-c-row';
+                                row.style.cssText = 'display:flex;gap:4px;';
+                                row.innerHTML = '<input type="text" class="jo-container-input" placeholder="e.g. MSKU1234567" oninput="syncJoContainers()"><button type="button" class="btn btn-danger btn-sm" onclick="this.closest(\'.jo-c-row\').remove();syncJoContainers();" title="Remove">&times;</button>';
+                                list.appendChild(row);
+                            });
+                            document.querySelector('form')?.addEventListener('submit', syncJoContainers);
+                        </script>
+                    </div>
+
 
 
                     <div class="field">
@@ -287,71 +327,6 @@
                                 <input type="text" id="transport_address" name="transport_address" value="{{ old('transport_address', $existingTransport?->transport_address) }}" placeholder="e.g. Mauripur Road, Karachi">
                             </div>
                         </div>
-                        <div class="field" style="grid-column: 1 / -1;">
-                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                                <label style="margin:0;">Vehicles, Containers &amp; Drivers</label>
-                                <button type="button" class="btn btn-outline btn-sm" id="add-transport-vehicle-btn">+ Add More</button>
-                            </div>
-                            <div id="transport-vehicles-list" style="display:flex;flex-direction:column;gap:8px;">
-                                @php
-                                    $tvRows = old('transport_vehicles');
-                                    if (!$tvRows) {
-                                        $tvRows = $order->exists && $order->transports->count()
-                                            ? $order->transports->map(fn($t) => [
-                                                'vehicle_no' => $t->vehicle?->vehicle_no ?? '',
-                                                'container_no' => '',
-                                                'driver_name' => $t->driver_name === 'TBD' ? '' : $t->driver_name,
-                                                'driver_phone' => $t->driver_phone ?? '',
-                                            ])->toArray()
-                                            : [['vehicle_no' => '', 'container_no' => $order->container_no ?? '', 'driver_name' => '', 'driver_phone' => '']];
-                                        if (isset($tvRows[0]) && empty($tvRows[0]['container_no'])) {
-                                            $tvRows[0]['container_no'] = $order->container_no ?? '';
-                                        }
-                                    }
-                                @endphp
-                                @foreach($tvRows as $idx => $tv)
-                                    <div class="tv-row" style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:8px;align-items:end;">
-                                        <div>
-                                            <small style="color:#64748b;">Vehicle (No.)</small>
-                                            <input type="text" name="transport_vehicles[{{ $idx }}][vehicle_no]" value="{{ $tv['vehicle_no'] ?? '' }}" placeholder="e.g. TKA-1234">
-                                        </div>
-                                        <div>
-                                            <small style="color:#64748b;">Container No.</small>
-                                            <input type="text" class="tv-container-input" name="transport_vehicles[{{ $idx }}][container_no]" value="{{ $tv['container_no'] ?? '' }}" placeholder="e.g. MSKU1234567">
-                                        </div>
-                                        <div>
-                                            <small style="color:#64748b;">Driver Name</label>
-                                            <input type="text" name="transport_vehicles[{{ $idx }}][driver_name]" value="{{ $tv['driver_name'] ?? '' }}" placeholder="e.g. Muhammad Aslam">
-                                        </div>
-                                        <div>
-                                            <small style="color:#64748b;">Driver Phone</small>
-                                            <input type="text" name="transport_vehicles[{{ $idx }}][driver_phone]" value="{{ $tv['driver_phone'] ?? '' }}" placeholder="03XX-XXXXXXX">
-                                        </div>
-                                        <button type="button" class="btn btn-danger btn-sm tv-remove-btn" onclick="this.closest('.tv-row').remove()" title="Remove">&times;</button>
-                                    </div>
-                                @endforeach
-                            </div>
-                            <script>
-                                (function(){
-                                    let tvIdx = {{ count($tvRows) }};
-                                    document.getElementById('add-transport-vehicle-btn')?.addEventListener('click', function(){
-                                        const list = document.getElementById('transport-vehicles-list');
-                                        const row = document.createElement('div');
-                                        row.className = 'tv-row';
-                                        row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:8px;align-items:end;';
-                                        row.innerHTML = `
-                                            <div><small style="color:#64748b;">Vehicle (No.)</small><input type="text" name="transport_vehicles[${tvIdx}][vehicle_no]" placeholder="e.g. TKA-1234"></div>
-                                            <div><small style="color:#64748b;">Container No.</small><input type="text" class="tv-container-input" name="transport_vehicles[${tvIdx}][container_no]" placeholder="e.g. MSKU1234567"></div>
-                                            <div><small style="color:#64748b;">Driver Name</small><input type="text" name="transport_vehicles[${tvIdx}][driver_name]" placeholder="e.g. Muhammad Aslam"></div>
-                                            <div><small style="color:#64748b;">Driver Phone</small><input type="text" name="transport_vehicles[${tvIdx}][driver_phone]" placeholder="03XX-XXXXXXX"></div>
-                                            <button type="button" class="btn btn-danger btn-sm tv-remove-btn" onclick="this.closest('.tv-row').remove()" title="Remove">&times;</button>
-                                        `;
-                                        list.appendChild(row);
-                                        tvIdx++;
-                                    });
-                                })();
-                            </script>
-                        </div>
                         <div class="field">
                             <label for="transport_demand_date">Demand Date</label>
                             <input type="date" id="transport_demand_date" name="transport_demand_date" value="{{ old('transport_demand_date', now()->toDateString()) }}">
@@ -401,6 +376,73 @@
                         <div class="field">
                             <label for="transport_notes">Transport Notes</label>
                             <input type="text" id="transport_notes" name="transport_notes" value="{{ old('transport_notes', $existingTransport?->notes) }}" placeholder="Optional...">
+                        </div>
+                        <div class="field" style="grid-column: 1 / -1;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                <label style="margin:0;">Vehicles, Containers &amp; Drivers</label>
+                                <button type="button" class="btn btn-outline btn-sm" id="add-transport-vehicle-btn">+ Add More</button>
+                            </div>
+                            <div id="transport-vehicles-list" style="display:flex;flex-direction:column;gap:8px;">
+                                @php
+                                    $tvRows = old('transport_vehicles');
+                                    if (!$tvRows) {
+                                        $cList = array_values(array_filter(array_map('trim', explode(',', (string) ($order->container_no ?? '')))));
+                                        $existingTrs = $order->exists ? $order->transports->values() : collect();
+                                        $rowCount = max(1, count($cList), $existingTrs->count());
+                                        $tvRows = [];
+                                        for ($idx = 0; $idx < $rowCount; $idx++) {
+                                            $t = $existingTrs->get($idx);
+                                            $tvRows[] = [
+                                                'vehicle_no' => $t?->vehicle?->vehicle_no ?? '',
+                                                'container_no' => $cList[$idx] ?? '',
+                                                'driver_name' => ($t && $t->driver_name !== 'TBD') ? $t->driver_name : '',
+                                                'driver_phone' => $t?->driver_phone ?? '',
+                                            ];
+                                        }
+                                    }
+                                @endphp
+                                @foreach($tvRows as $idx => $tv)
+                                    <div class="tv-row" style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:8px;align-items:end;">
+                                        <div>
+                                            <small style="color:#64748b;">Vehicle (No.)</small>
+                                            <input type="text" name="transport_vehicles[{{ $idx }}][vehicle_no]" value="{{ $tv['vehicle_no'] ?? '' }}" placeholder="e.g. TKA-1234">
+                                        </div>
+                                        <div>
+                                            <small style="color:#64748b;">Container No.</small>
+                                            <input type="text" class="tv-container-input" name="transport_vehicles[{{ $idx }}][container_no]" value="{{ $tv['container_no'] ?? '' }}" placeholder="e.g. MSKU1234567">
+                                        </div>
+                                        <div>
+                                            <small style="color:#64748b;">Driver Name</small>
+                                            <input type="text" name="transport_vehicles[{{ $idx }}][driver_name]" value="{{ $tv['driver_name'] ?? '' }}" placeholder="e.g. Muhammad Aslam">
+                                        </div>
+                                        <div>
+                                            <small style="color:#64748b;">Driver Phone</small>
+                                            <input type="text" name="transport_vehicles[{{ $idx }}][driver_phone]" value="{{ $tv['driver_phone'] ?? '' }}" placeholder="03XX-XXXXXXX">
+                                        </div>
+                                        <button type="button" class="btn btn-danger btn-sm tv-remove-btn" onclick="this.closest('.tv-row').remove()" title="Remove">&times;</button>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <script>
+                                (function(){
+                                    let tvIdx = {{ count($tvRows) }};
+                                    document.getElementById('add-transport-vehicle-btn')?.addEventListener('click', function(){
+                                        const list = document.getElementById('transport-vehicles-list');
+                                        const row = document.createElement('div');
+                                        row.className = 'tv-row';
+                                        row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:8px;align-items:end;';
+                                        row.innerHTML = `
+                                            <div><small style="color:#64748b;">Vehicle (No.)</small><input type="text" name="transport_vehicles[${tvIdx}][vehicle_no]" placeholder="e.g. TKA-1234"></div>
+                                            <div><small style="color:#64748b;">Container No.</small><input type="text" class="tv-container-input" name="transport_vehicles[${tvIdx}][container_no]" placeholder="e.g. MSKU1234567"></div>
+                                            <div><small style="color:#64748b;">Driver Name</small><input type="text" name="transport_vehicles[${tvIdx}][driver_name]" placeholder="e.g. Muhammad Aslam"></div>
+                                            <div><small style="color:#64748b;">Driver Phone</small><input type="text" name="transport_vehicles[${tvIdx}][driver_phone]" placeholder="03XX-XXXXXXX"></div>
+                                            <button type="button" class="btn btn-danger btn-sm tv-remove-btn" onclick="this.closest('.tv-row').remove()" title="Remove">&times;</button>
+                                        `;
+                                        list.appendChild(row);
+                                        tvIdx++;
+                                    });
+                                })();
+                            </script>
                         </div>
                     </div>
                 </div>
@@ -575,7 +617,8 @@
                         <button type="button" id="prev-stage" class="btn btn-outline" style="display:none;">Previous</button>
                     </div>
                     <div style="display:flex;gap:8px;">
-                        <button type="button" id="next-stage" class="btn btn-dark">Next</button>
+                        <input type="hidden" name="next_stage" id="next_stage_input" value="">
+                        <button type="button" id="next-stage" class="btn btn-dark">Save &amp; Next</button>
                         <button type="submit" class="btn btn-primary">{{ $order->exists ? 'Update Job Order' : 'Save Job Order' }}</button>
                     </div>
                 </div>
@@ -583,7 +626,7 @@
 
             <script>
                 (function () {
-                    let current = 1;
+                    let current = {{ (int) request('stage', 1) }};
                     const total = 5;
                     const tabs = document.querySelectorAll('.stage-tab');
                     const panels = document.querySelectorAll('.stage-panel');
@@ -606,7 +649,43 @@
 
                     tabs.forEach(t => t.addEventListener('click', () => showStage(Number(t.dataset.target))));
                     prevBtn.addEventListener('click', () => { if (current > 1) showStage(current - 1); });
-                    nextBtn.addEventListener('click', () => { if (current < total) showStage(current + 1); });
+                    nextBtn.addEventListener('click', async () => {
+                        if (current >= total) return;
+                        if (typeof syncJoContainers === 'function') syncJoContainers();
+                        const form = nextBtn.closest('form');
+                        if (form && !form.reportValidity()) return;
+
+                        const origText = nextBtn.innerHTML;
+                        nextBtn.disabled = true;
+                        nextBtn.innerHTML = 'Saving...';
+                        try {
+                            const res = await fetch(form.action, {
+                                method: 'POST',
+                                body: new FormData(form),
+                                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                            });
+                            if (res.ok) {
+                                const data = await res.json().catch(() => ({}));
+                                if (data.id && !form.querySelector('input[name="_method"]')) {
+                                    form.action = '/job-orders/' + data.id;
+                                    const m = document.createElement('input');
+                                    m.type = 'hidden'; m.name = '_method'; m.value = 'PUT';
+                                    form.appendChild(m);
+                                }
+                                showStage(current + 1);
+                                if (current === 5 && typeof refreshFinalSummary === 'function') refreshFinalSummary();
+                            } else {
+                                form.submit();
+                            }
+                        } catch (e) {
+                            form.submit();
+                        } finally {
+                            nextBtn.disabled = false;
+                            nextBtn.innerHTML = origText;
+                        }
+                    });
+                    if (current > 1) showStage(current);
+                    if (current === 5 && typeof refreshFinalSummary === 'function') refreshFinalSummary();
 
                     const blInput = document.getElementById('bl_no');
                     const blBadge = document.getElementById('wizard-bl-no');

@@ -25,17 +25,16 @@
 
     <div class="card no-print" style="margin-bottom:16px">
         <div class="card-body">
-            <form class="filter-bar" style="margin:0;flex-wrap:wrap" method="GET" action="{{ route('reports') }}">
+            <form class="filter-bar" style="margin:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;" method="GET" action="{{ route('reports') }}">
                 <input type="hidden" name="tab" value="{{ $tab }}">
-                <input type="text" name="q" value="{{ request('q') }}" placeholder="Search by name / no...">
-                @if(in_array($tab, ['customers', 'gate_out'], true))
-                    <select name="customer_id">
-                        <option value="">All Customers</option>
-                        @foreach($customers as $c)
-                            <option value="{{ $c->id }}" @selected(request('customer_id') == $c->id)>{{ $c->name }}</option>
-                        @endforeach
-                    </select>
-                @endif
+                @php $filterCustomers = $customers ?? \App\Models\Customer::orderBy('name')->get(['id', 'name']); @endphp
+                <select name="customer_id" style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;height:38px;min-width:170px;">
+                    <option value="">All Customers</option>
+                    @foreach($filterCustomers as $c)
+                        <option value="{{ $c->id }}" @selected(request('customer_id') == $c->id)>{{ $c->name }}</option>
+                    @endforeach
+                </select>
+                <input type="text" name="q" value="{{ request('q') }}" placeholder="Search by name / no..." style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;height:38px;min-width:190px;">
                 @if($tab === 'gate_out')
                     <select name="go_status">
                         <option value="all" @selected(request('go_status', 'all') === 'all')>All Status (Gate Out + Pending)</option>
@@ -379,7 +378,8 @@
                             <tr>
                                 <td>
                                     <strong>{{ $ao->order_no }}</strong><br>
-                                    <span style="color:#64748b;">{{ $ao->customer->name ?? '-' }}</span>
+                                    <span style="color:#64748b;">{{ $ao->customer->name ?? '-' }}</span><br>
+                                    <span style="font-size:11px;color:#0f766e;">Container: {{ $ao->container_no ?: ($ao->deposits->first()?->container_no ?: '-') }}</span>
                                 </td>
                                 <td>
                                     @if($ao->document_received_date)

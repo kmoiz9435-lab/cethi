@@ -191,6 +191,14 @@ class JobOrderController extends Controller
         $this->saveStages($request, $jobOrder);
         log_activity('job_order', "Job Order {$jobOrder->order_no} updated");
 
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['ok' => true, 'id' => $jobOrder->id, 'order_no' => $jobOrder->order_no]);
+        }
+
+        if ($request->filled('next_stage')) {
+            return redirect()->route('job-orders.edit', [$jobOrder, 'stage' => (int) $request->input('next_stage')])->with('success', 'Job Order save ho gaya.');
+        }
+
         return redirect()->route('job-orders.show', $jobOrder)->with('success', 'Job Order update ho gaya.');
     }
 
@@ -236,7 +244,6 @@ class JobOrderController extends Controller
         $bill['grand_total'] = $grandTotal;
         $jobOrder->update([
             'bill_data' => $bill,
-            'total_amount' => $grandTotal > 0 ? $grandTotal : $jobOrder->total_amount,
         ]);
 
         log_activity('job_order', "Bill updated for {$jobOrder->order_no} (" . pkr($grandTotal) . ')');
@@ -251,9 +258,11 @@ class JobOrderController extends Controller
             ->values();
 
         if ($tvRows->isNotEmpty()) {
-            $containers = $tvRows->pluck('container_no')->map(fn ($c) => trim((string) $c))->filter()->implode(', ');
-            if ($containers !== '') {
-                $order->update(['container_no' => $containers]);
+            if (! $request->filled('container_no')) {
+                $containers = $tvRows->pluck('container_no')->map(fn ($c) => trim((string) $c))->filter()->implode(', ');
+                if ($containers !== '') {
+                    $order->update(['container_no' => $containers]);
+                }
             }
             $existingTransports = $order->transports()->get();
             foreach ($tvRows as $i => $row) {

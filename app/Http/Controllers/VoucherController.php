@@ -30,6 +30,46 @@ class VoucherController extends Controller
         ));
     }
 
+    public function createJournal()
+    {
+        return view('accounting.journals.create', [
+            'accounts' => Account::orderBy('name')->get(),
+            'customers' => Customer::orderBy('name')->get(),
+            'investors' => Investor::orderBy('name')->get(),
+            'staff' => \App\Models\Staff::orderBy('name')->get(),
+            'shippingLines' => \App\Models\ShippingLine::orderBy('name')->get(),
+        ]);
+    }
+
+    public function storeJournal(Request $request)
+    {
+        $data = $request->validate([
+            'voucher_date' => ['required', 'date'],
+            'transfer_type' => ['required', 'string', 'max:60'],
+            'from_party' => ['required', 'string', 'max:255'],
+            'to_party' => ['required', 'string', 'max:255'],
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'reference' => ['nullable', 'string', 'max:120'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $voucher = Voucher::create([
+            'voucher_no' => next_number(Voucher::class, 'voucher_no', 'JV'),
+            'type' => 'journal',
+            'voucher_date' => $data['voucher_date'],
+            'party_name' => "{$data['from_party']} -> {$data['to_party']}",
+            'amount' => $data['amount'],
+            'method' => $data['transfer_type'],
+            'reference' => $data['reference'] ?? null,
+            'notes' => $data['notes'] ?? null,
+            'created_by' => auth()->id(),
+        ]);
+
+        log_activity('voucher', "Journal Voucher {$voucher->voucher_no} ({$data['transfer_type']}): {$voucher->party_name} — " . pkr($voucher->amount));
+
+        return redirect()->route('vouchers.index')->with('success', "Journal Voucher {$voucher->voucher_no} save ho gaya.");
+    }
+
     public function printList(Request $request)
     {
         $vouchers = $this->filteredQuery($request)->orderByDesc('voucher_date')->orderByDesc('id')->get();
