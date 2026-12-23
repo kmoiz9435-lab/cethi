@@ -202,6 +202,8 @@ class ReportController extends Controller
             $custQuery = Customer::query()
                 ->withSum(['jobOrders as billed' => fn ($jq) => $jq->where('status', '!=', 'cancelled')], 'total_amount')
                 ->withSum('payments as received', 'amount')
+                ->withSum(['vouchers as voucher_received' => fn ($vq) => $vq->where('type', 'receipt')], 'amount')
+                ->withSum(['vouchers as voucher_paid' => fn ($vq) => $vq->where('type', 'payment')], 'amount')
                 ->orderBy('name');
             if ($q !== '') {
                 $custQuery->where(function ($w) use ($q) {
@@ -210,7 +212,10 @@ class ReportController extends Controller
                         ->orWhere('phone', 'like', "%{$q}%");
                 });
             }
-            $customers = $custQuery->get();
+            $customers = $custQuery->get()->each(function ($c) {
+                $c->billed = (float) ($c->billed ?? 0) + (float) ($c->voucher_paid ?? 0);
+                $c->received = (float) ($c->received ?? 0) + (float) ($c->voucher_received ?? 0);
+            });
 
             $ledgerCustomer = null;
             $ledgerEntries = collect();
@@ -227,7 +232,7 @@ class ReportController extends Controller
                     $entries->push([
                         'date' => $order->order_date,
                         'doc' => $order->order_no,
-                        'particulars' => 'Job Order – ' . \Illuminate\Support\Str::limit($order->description, 60),
+                        'particulars' => 'Job Order – ' . \Illuminate\Support\Str::limit($order->description, 60) . ($order->bl_no ? " (BL: {$order->bl_no})" : ''),
                         'debit' => $order->status === 'cancelled' ? 0.0 : (float) $order->total_amount,
                         'credit' => 0.0,
                     ]);

@@ -20,7 +20,7 @@
                 @if($expense->exists) @method('PUT') @endif
                 <div class="form-grid cols-3">
                     <div class="field">
-                        <label for="category">Category <span class="req">*</span></label>
+                        <label for="category">Category <span class="req">*</span> <a href="{{ route('expense-categories.index') }}" target="_blank" style="float:right;font-size:11px;font-weight:600;">Manage Categories</a></label>
                         <select id="category" name="category" required>
                             <option value="">-- Select Category --</option>
                             @foreach($categories as $cat)
@@ -43,9 +43,19 @@
                     <div class="field">
                         <label for="payment_method">Payment Method <span class="req">*</span></label>
                         <select id="payment_method" name="payment_method" required>
-                            @foreach($methods as $m)
-                                <option value="{{ $m }}" @selected(old('payment_method', $expense->payment_method ?? 'Cash') === $m)>{{ $m }}</option>
-                            @endforeach
+                            <optgroup label="Standard Methods">
+                                @foreach($methods as $m)
+                                    <option value="{{ $m }}" @selected(old('payment_method', $expense->payment_method ?? 'Cash') === $m)>{{ $m }}</option>
+                                @endforeach
+                            </optgroup>
+                            @php $bankAccounts = \App\Models\Account::orderBy('name')->get(); @endphp
+                            @if($bankAccounts->isNotEmpty())
+                                <optgroup label="Banks &amp; Accounts">
+                                    @foreach($bankAccounts as $acc)
+                                        <option value="{{ $acc->name }}" @selected(old('payment_method', $expense->payment_method) === $acc->name)>{{ $acc->name }} ({{ ucfirst($acc->type ?? 'bank') }})</option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
                         </select>
                     </div>
                     <div class="field">
