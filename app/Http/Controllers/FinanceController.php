@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Expense;
+use App\Models\ExpenseCategory;
 use App\Models\Voucher;
+use Illuminate\Http\Request;
 
 class FinanceController extends Controller
 {
@@ -12,8 +14,35 @@ class FinanceController extends Controller
         $categories = Expense::selectRaw('category, COUNT(*) as cnt, COALESCE(SUM(amount), 0) as total')
             ->groupBy('category')->orderByDesc('total')->get();
         $grandTotal = (float) $categories->sum('total');
+        $savedCategories = ExpenseCategory::orderBy('name')->get();
 
-        return view('finance.expense_categories', compact('categories', 'grandTotal'));
+        return view('finance.expense_categories', compact('categories', 'grandTotal', 'savedCategories'));
+    }
+
+    public function storeExpenseCategory(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100', 'unique:expense_categories,name'],
+        ]);
+
+        $name = trim($data['name']);
+        $category = ExpenseCategory::create(['name' => $name]);
+        log_activity('expenses', "Expense category '{$category->name}' added");
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['ok' => true, 'category' => $category]);
+        }
+
+        return back()->with('success', "Category '{$category->name}' add ho gayi.");
+    }
+
+    public function destroyExpenseCategory(ExpenseCategory $expenseCategory)
+    {
+        $name = $expenseCategory->name;
+        $expenseCategory->delete();
+        log_activity('expenses', "Expense category '{$name}' deleted");
+
+        return back()->with('success', "Category '{$name}' delete ho gayi.");
     }
 
     public function cheques()

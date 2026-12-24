@@ -20,13 +20,50 @@
                 @if($expense->exists) @method('PUT') @endif
                 <div class="form-grid cols-3">
                     <div class="field">
-                        <label for="category">Category <span class="req">*</span> <a href="{{ route('expense-categories.index') }}" target="_blank" style="float:right;font-size:11px;font-weight:600;">Manage Categories</a></label>
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+                            <label for="category" style="margin:0;">Category <span class="req">*</span></label>
+                            <div style="display:flex;gap:8px;align-items:center;">
+                                <button type="button" id="quick-add-cat-btn" style="border:none;background:transparent;color:#0f766e;font-size:11px;font-weight:700;cursor:pointer;padding:0;">+ Add Category</button>
+                                <a href="{{ route('expense-categories.index') }}" target="_blank" style="font-size:11px;font-weight:600;">Manage</a>
+                            </div>
+                        </div>
                         <select id="category" name="category" required>
                             <option value="">-- Select Category --</option>
                             @foreach($categories as $cat)
                                 <option value="{{ $cat }}" @selected(old('category', $expense->category) === $cat)>{{ $cat }}</option>
                             @endforeach
                         </select>
+                        <script>
+                            document.getElementById('quick-add-cat-btn')?.addEventListener('click', async function () {
+                                const name = prompt('Nayi Expense Category ka naam likhein:');
+                                if (!name || !name.trim()) return;
+                                try {
+                                    const res = await fetch('{{ route('expense-categories.store') }}', {
+                                        method: 'POST',
+                                        headers: {
+                                            'Content-Type': 'application/json',
+                                            'Accept': 'application/json',
+                                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}',
+                                            'X-Requested-With': 'XMLHttpRequest',
+                                        },
+                                        body: JSON.stringify({ name: name.trim() }),
+                                    });
+                                    const data = await res.json();
+                                    if (!res.ok) {
+                                        alert(data.message || (data.errors && data.errors.name ? data.errors.name[0] : 'Category add nahi ho saki.'));
+                                        return;
+                                    }
+                                    const sel = document.getElementById('category');
+                                    const opt = document.createElement('option');
+                                    opt.value = data.category.name;
+                                    opt.textContent = data.category.name;
+                                    opt.selected = true;
+                                    sel.appendChild(opt);
+                                } catch (e) {
+                                    alert('Category add karte waqt error aa gaya.');
+                                }
+                            });
+                        </script>
                     </div>
                     <div class="field">
                         <label for="amount">Amount (PKR) <span class="req">*</span></label>

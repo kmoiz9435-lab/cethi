@@ -16,6 +16,39 @@
         </div>
     </div>
 
+    @if(auth()->user()->canEdit())
+        <div class="card no-print" style="margin-bottom:16px;">
+            <div class="card-head">
+                <div class="card-title">@include('partials.icon', ['name' => 'plus']) Add New Category</div>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ route('expense-categories.store') }}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+                    @csrf
+                    <div class="field" style="flex:1;min-width:220px;margin:0;">
+                        <label for="category_name">Category Name <span class="req">*</span></label>
+                        <input type="text" id="category_name" name="name" value="{{ old('name') }}" placeholder="e.g. Gate Pass, Labour, Agency Fee..." required>
+                        @error('name') <div class="error-text">{{ $message }}</div> @enderror
+                    </div>
+                    <button type="submit" class="btn btn-primary">+ Add Category</button>
+                </form>
+
+                @if(isset($savedCategories) && $savedCategories->count())
+                    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
+                        @foreach($savedCategories as $sc)
+                            <div style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:#f1f5f9;border:1px solid #cbd5e1;font-size:0.82rem;font-weight:600;color:#0f172a;">
+                                <span>{{ $sc->name }}</span>
+                                <form method="POST" action="{{ route('expense-categories.destroy', $sc) }}" style="margin:0;display:inline;" onsubmit="return confirm('Category {{ addslashes($sc->name) }} delete karni hai?')">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" title="Delete" style="border:none;background:transparent;color:#dc2626;cursor:pointer;font-weight:700;padding:0 2px;line-height:1;">&times;</button>
+                                </form>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </div>
+    @endif
+
     <div class="card">
         <div class="card-head">
             <div class="card-title">@include('partials.icon', ['name' => 'coins']) Category-wise Total</div>

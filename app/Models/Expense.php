@@ -29,10 +29,23 @@ class Expense extends Model
 
     public static function categories(): array
     {
-        return [
+        $defaults = [
             'Custom Expense (A/O)', 'Custom Expense (P/A)', 'Custom Expense (D/C)', 'Custom Expense (Other)',
             'Diesel', 'Port Charges', 'Shipping Line', 'Transport Fare', 'Repairs & Maintenance',
             'Loading / Unloading', 'Office', 'Utilities', 'Food', 'Misc',
         ];
+
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('expense_categories')) {
+                $dbCats = ExpenseCategory::orderBy('name')->pluck('name')->toArray();
+                if (! empty($dbCats)) {
+                    return $dbCats;
+                }
+            }
+        } catch (\Throwable $e) {
+            // Fallback to defaults if table is unavailable
+        }
+
+        return $defaults;
     }
 }

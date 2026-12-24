@@ -82,6 +82,8 @@ Route::middleware('auth')->group(function () {
 
     // Expenses
     Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
+    Route::get('/expenses/create', [ExpenseController::class, 'create'])->name('expenses.create');
+    Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
     Route::get('/expenses/print', [ExpenseController::class, 'print'])->name('expenses.print');
     Route::get('/expenses/{expense}/print', [ExpenseController::class, 'printOne'])->name('expenses.print-one');
 
@@ -95,6 +97,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/accounts/ledger/{account}', [AccountController::class, 'ledger'])->name('accounts.ledger');
     Route::get('/accounts/history/{account}', [AccountController::class, 'history'])->name('accounts.history');
     Route::get('/expense-categories', [FinanceController::class, 'expenseCategories'])->name('expense-categories.index');
+    Route::post('/expense-categories', [FinanceController::class, 'storeExpenseCategory'])->name('expense-categories.store');
+    Route::delete('/expense-categories/{expenseCategory}', [FinanceController::class, 'destroyExpenseCategory'])->name('expense-categories.destroy');
     Route::get('/cheques', [FinanceController::class, 'cheques'])->name('cheques.index');
 
     // Staff
@@ -164,8 +168,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/investors/{investor}/transactions', [InvestorController::class, 'storeTransaction'])->name('investors.transactions.store');
         Route::delete('/investor-transactions/{transaction}', [InvestorController::class, 'destroyTransaction'])->name('investor-transactions.destroy');
 
-        Route::get('/expenses/create', [ExpenseController::class, 'create'])->name('expenses.create');
-        Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
         Route::get('/expenses/{expense}/edit', [ExpenseController::class, 'edit'])->name('expenses.edit');
         Route::put('/expenses/{expense}', [ExpenseController::class, 'update'])->name('expenses.update');
         Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
