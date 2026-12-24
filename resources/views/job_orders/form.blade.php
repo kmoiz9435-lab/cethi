@@ -453,7 +453,6 @@
 
                             const shipLine = txt('shipline_shipping_line_id');
                             const doStatus = txt('do_status');
-                            const doPay = num('do_payment_amount');
                             const depAmt = num('shipline_deposit_amount');
                             const paidBy = txt('shipline_paid_by');
                             const invName = txt('shipline_investor_id');
@@ -479,8 +478,7 @@
                                 [custName, 'Customer (Job Order)', txt('description') + ' | BL: ' + blNo + ' | Container: ' + containerNo, jobTotal],
                                 ['Customs', 'Custom Duty (PKR)', 'GD: ' + txt('gd_no') + ' | Commodity: ' + txt('commodity'), duty],
                                 [insComp, 'Insurance Commission', fmt(duty) + ' @ ' + insPct + '%', insComm],
-                                [shipLine, 'DO Payment (PKR)', 'DO Status: ' + doStatus + ' | Container: ' + containerNo + ' | Free Days: ' + txt('shipline_free_days'), doPay],
-                                [shipLine, 'Security Deposit (PKR)', 'Paid By: ' + paidBy + ' | Container: ' + containerNo, depAmt],
+                                [shipLine, 'Security Deposit (PKR)', 'DO Status: ' + doStatus + ' | Paid By: ' + paidBy + ' | Container: ' + containerNo + ' | Free Days: ' + txt('shipline_free_days'), depAmt],
                             ];
                             if (document.getElementById('shipline_paid_by')?.value === 'investor') {
                                 rows.push([invName, 'Investor Commission', fmt(depAmt) + ' @ ' + invPct + '%', invComm]);
@@ -520,10 +518,6 @@
                                 <option value="pending" @selected(old('do_status', $order->do_status ?? 'pending') === 'pending')>Pending (Reh Gaya)</option>
                                 <option value="received" @selected(old('do_status', $order->do_status) === 'received')>Received (Mil Gaya)</option>
                             </select>
-                        </div>
-                        <div class="field">
-                            <label for="do_payment_amount">DO Payment Amount (PKR)</label>
-                            <input type="number" id="do_payment_amount" name="do_payment_amount" min="0" step="0.01" value="{{ old('do_payment_amount', $order->do_payment_amount) }}" placeholder="e.g. 25000">
                         </div>
                         <div class="field">
                             <label for="shipline_shipping_line_id">Shipping Line</label>
