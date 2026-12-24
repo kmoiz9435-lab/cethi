@@ -274,6 +274,7 @@ class JobOrderController extends Controller
         $bill['grand_total'] = $grandTotal;
         $jobOrder->update([
             'bill_data' => $bill,
+            'total_amount' => $grandTotal,
         ]);
 
         // Sync custom bill fields into expenses (without polluting expense_categories)
