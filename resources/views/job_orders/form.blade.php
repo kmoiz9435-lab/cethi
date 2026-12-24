@@ -330,14 +330,6 @@
                             <input type="number" id="transport_fare" name="transport_fare" min="0" step="0.01" value="{{ old('transport_fare', $existingTransport?->fare_amount ?? 0) }}">
                         </div>
                         <div class="field">
-                            <label for="transport_other">Other Expense (PKR)</label>
-                            <input type="number" id="transport_other" name="transport_other" min="0" step="0.01" value="{{ old('transport_other', $existingTransport?->other_expense ?? 0) }}">
-                        </div>
-                        <div class="field">
-                            <label for="port_charges">Port Charges (PKR)</label>
-                            <input type="number" id="port_charges" name="port_charges" min="0" step="0.01" value="{{ old('port_charges', $order->exists ? ($order->portEntries->first()?->charges ?? 0) : 0) }}">
-                        </div>
-                        <div class="field">
                             <label for="transport_notes">Transport Notes</label>
                             <input type="text" id="transport_notes" name="transport_notes" value="{{ old('transport_notes', $existingTransport?->notes) }}" placeholder="Optional...">
                         </div>
@@ -462,11 +454,7 @@
                             const trName = txt('transport_name');
                             const trFare = num('transport_fare');
                             const trDiesel = num('transport_diesel');
-                            const trOther = num('transport_other');
-                            const trTotal = trFare + trDiesel + trOther;
-
-                            const portName = txt('transport_from');
-                            const portChg = num('port_charges');
+                            const trTotal = trFare + trDiesel;
 
                             const joContainers = Array.from(document.querySelectorAll('.jo-container-input')).map(i => i.value.trim()).filter(Boolean);
                             const tvContainers = Array.from(document.querySelectorAll('.tv-container-input')).map(i => i.value.trim()).filter(Boolean);
@@ -484,8 +472,7 @@
                                 rows.push([invName, 'Investor Commission', fmt(depAmt) + ' @ ' + invPct + '%', invComm]);
                             }
                             rows.push(
-                                [trName, 'Transport', 'Gate Out: ' + txt('transport_gate_out_status') + ' | Fare (' + fmt(trFare) + ') + Other (' + fmt(trOther) + ')', trTotal],
-                                [portName !== '-' ? portName : 'Port', 'Port Charges (PKR)', 'Port Expense', portChg]
+                                [trName, 'Transport', 'Gate Out: ' + txt('transport_gate_out_status') + ' | Fare (' + fmt(trFare) + ')', trTotal]
                             );
 
                             const body = document.getElementById('final-summary-body');
