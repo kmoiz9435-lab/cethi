@@ -27,7 +27,7 @@
                 @if($order->exists) @method('PUT') @endif
 
                 <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:0.875rem;">
-                    <div><span style="color:#64748b;">Job Order No:</span> <b>{{ $order->exists ? $order->order_no : 'Auto (New)' }}</b></div>
+                    <div><span style="color:#64748b;">Job Order No:</span> <b id="wizard-order-no">{{ $order->exists ? $order->order_no : 'Auto (New)' }}</b></div>
                     <div><span style="color:#64748b;">BL No:</span> <b id="wizard-bl-no">{{ old('bl_no', $order->bl_no) ?: '-' }}</b></div>
                 </div>
 
@@ -219,7 +219,7 @@
                         </div>
                         <div class="field">
                             <label for="duty">Duty (PKR)</label>
-                            <input type="number" id="duty" name="duty" min="0" step="0.01" value="{{ old('duty', $order->duty ?? 0) }}" placeholder="e.g. 50000">
+                            <input type="number" id="duty" name="duty" min="0" step="0.01" value="{{ old('duty', $order->duty ?? 0) }}" placeholder="e.g. 50000" oninput="calcInsComm()">
                             @error('duty') <div class="error-text">{{ $message }}</div> @enderror
                         </div>
                         <div class="field">
@@ -240,53 +240,17 @@
                             </small>
                             <script>
                                 function calcInsComm() {
-                                    var ins = parseFloat(document.getElementById('insurance').value || 0);
+                                    var duty = parseFloat(document.getElementById('duty').value || 0);
                                     var pct = parseFloat(document.getElementById('insurance_commission_percent').value || 0);
-                                    var amt = (ins * pct / 100).toFixed(2);
+                                    var amt = (duty * pct / 100).toFixed(2);
                                     document.getElementById('ins_comm_preview').innerText = 'Commission Payable: PKR ' + Number(amt).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
                                 }
                             </script>
                         </div>
                         <div class="field">
-                            <label for="insurance">Insurance Premium</label>
-                            <input type="number" id="insurance" name="insurance" min="0" step="0.01" value="{{ old('insurance', $order->insurance ?? 0) }}" placeholder="e.g. 5000" oninput="calcInsComm()">
-                            @error('insurance') <div class="error-text">{{ $message }}</div> @enderror
-                        </div>
-                        <div class="field">
                             <label for="gd_weight">GD Weight</label>
                             <input type="text" id="gd_weight" name="gd_weight" value="{{ old('gd_weight', $order->gd_weight ?? '') }}" placeholder="e.g. 24,500 KG">
                             @error('gd_weight') <div class="error-text">{{ $message }}</div> @enderror
-                        </div>
-                        <div class="field">
-                            <label for="custom_expense">Custom Expense (PKR)</label>
-                            <input type="number" id="custom_expense" name="custom_expense" min="0" step="0.01" value="{{ old('custom_expense', $order->custom_expense ?? 0) }}" placeholder="e.g. 15000">
-                            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px;">
-                                <div>
-                                    <small style="color:#64748b;">A/O</small>
-                                    <input type="number" name="custom_expense_ao" min="0" step="0.01" value="{{ old('custom_expense_ao', $order->custom_expense_ao ?? 0) }}" oninput="sumCustomExp()" class="ce-part">
-                                </div>
-                                <div>
-                                    <small style="color:#64748b;">P/A</small>
-                                    <input type="number" name="custom_expense_pa" min="0" step="0.01" value="{{ old('custom_expense_pa', $order->custom_expense_pa ?? 0) }}" oninput="sumCustomExp()" class="ce-part">
-                                </div>
-                                <div>
-                                    <small style="color:#64748b;">D/C</small>
-                                    <input type="number" name="custom_expense_dc" min="0" step="0.01" value="{{ old('custom_expense_dc', $order->custom_expense_dc ?? 0) }}" oninput="sumCustomExp()" class="ce-part">
-                                </div>
-                                <div>
-                                    <small style="color:#64748b;">Other</small>
-                                    <input type="number" name="custom_expense_other" min="0" step="0.01" value="{{ old('custom_expense_other', $order->custom_expense_other ?? 0) }}" oninput="sumCustomExp()" class="ce-part">
-                                </div>
-                            </div>
-                            <script>
-                                function sumCustomExp() {
-                                    var total = 0;
-                                    document.querySelectorAll('.ce-part').forEach(function (el) {
-                                        total += parseFloat(el.value || 0);
-                                    });
-                                    document.getElementById('custom_expense').value = total.toFixed(2);
-                                }
-                            </script>
                         </div>
                         <div class="field col-2">
                             <label for="gd_remarks">GD Remarks (optional)</label>
@@ -466,24 +430,29 @@
                     <script>
                         function refreshFinalSummary() {
                             const num = (id) => parseFloat(document.getElementById(id)?.value || 0) || 0;
+                            const numByName = (name) => parseFloat(document.querySelector(`[name="${name}"]`)?.value || 0) || 0;
                             const txt = (id) => {
                                 const el = document.getElementById(id);
                                 if (!el) return '-';
-                                if (el.tagName === 'SELECT') return el.options[el.selectedIndex]?.text || '-';
-                                return el.value || '-';
+                                if (el.tagName === 'SELECT') {
+                                    if (!el.value) return '-';
+                                    return el.options[el.selectedIndex]?.text || '-';
+                                }
+                                return el.value.trim() || '-';
                             };
                             const fmt = (v) => 'PKR ' + Number(v).toLocaleString('en-US', {minimumFractionDigits: 0, maximumFractionDigits: 2});
 
                             const custName = txt('customer_id');
+                            const blNo = txt('bl_no');
                             const jobTotal = num('qty') * num('rate');
                             const duty = num('duty');
-                            const customExp = num('custom_expense');
+
                             const insComp = txt('insurance_company');
-                            const insPrem = num('insurance');
                             const insPct = num('insurance_commission_percent');
-                            const insComm = insPrem * insPct / 100;
+                            const insComm = duty * insPct / 100;
 
                             const shipLine = txt('shipline_shipping_line_id');
+                            const doStatus = txt('do_status');
                             const doPay = num('do_payment_amount');
                             const depAmt = num('shipline_deposit_amount');
                             const paidBy = txt('shipline_paid_by');
@@ -497,23 +466,28 @@
                             const trOther = num('transport_other');
                             const trTotal = trFare + trDiesel + trOther;
 
-                            const portName = txt('port_name');
+                            const portName = txt('transport_from');
                             const portChg = num('port_charges');
 
+                            const joContainers = Array.from(document.querySelectorAll('.jo-container-input')).map(i => i.value.trim()).filter(Boolean);
                             const tvContainers = Array.from(document.querySelectorAll('.tv-container-input')).map(i => i.value.trim()).filter(Boolean);
-                            const containerNo = tvContainers.length ? tvContainers.join(', ') : txt('shipline_container_no');
+                            const containerNo = tvContainers.length
+                                ? tvContainers.join(', ')
+                                : (joContainers.length ? joContainers.join(', ') : txt('shipline_container_no'));
+
                             const rows = [
-                                [custName, 'Customer (Job Order)', txt('description') + ' | Container: ' + containerNo, jobTotal],
-                                ['Customs', 'Custom Expense (PKR)', 'GD: ' + txt('gd_no'), customExp],
-                                [insComp, 'Insurance Premium', insPct + '% Commission', insPrem],
-                                [shipLine, 'DO Payment (PKR)', 'Container: ' + containerNo + ' | Free Days: ' + txt('shipline_free_days'), doPay],
+                                [custName, 'Customer (Job Order)', txt('description') + ' | BL: ' + blNo + ' | Container: ' + containerNo, jobTotal],
+                                ['Customs', 'Custom Duty (PKR)', 'GD: ' + txt('gd_no') + ' | Commodity: ' + txt('commodity'), duty],
+                                [insComp, 'Insurance Commission', fmt(duty) + ' @ ' + insPct + '%', insComm],
+                                [shipLine, 'DO Payment (PKR)', 'DO Status: ' + doStatus + ' | Container: ' + containerNo + ' | Free Days: ' + txt('shipline_free_days'), doPay],
+                                [shipLine, 'Security Deposit (PKR)', 'Paid By: ' + paidBy + ' | Container: ' + containerNo, depAmt],
                             ];
                             if (document.getElementById('shipline_paid_by')?.value === 'investor') {
                                 rows.push([invName, 'Investor Commission', fmt(depAmt) + ' @ ' + invPct + '%', invComm]);
                             }
                             rows.push(
                                 [trName, 'Transport', 'Gate Out: ' + txt('transport_gate_out_status') + ' | Fare (' + fmt(trFare) + ') + Other (' + fmt(trOther) + ')', trTotal],
-                                ['Port', 'Port Charges (PKR)', 'Port Expense', portChg]
+                                [portName !== '-' ? portName : 'Port', 'Port Charges (PKR)', 'Port Expense', portChg]
                             );
 
                             const body = document.getElementById('final-summary-body');
@@ -645,6 +619,7 @@
                         });
                         prevBtn.style.display = n > 1 ? 'inline-flex' : 'none';
                         nextBtn.style.display = n < total ? 'inline-flex' : 'none';
+                        if (n === 5 && typeof refreshFinalSummary === 'function') refreshFinalSummary();
                     }
 
                     tabs.forEach(t => t.addEventListener('click', () => showStage(Number(t.dataset.target))));
@@ -671,6 +646,8 @@
                                     const m = document.createElement('input');
                                     m.type = 'hidden'; m.name = '_method'; m.value = 'PUT';
                                     form.appendChild(m);
+                                    const orderNoBadge = document.getElementById('wizard-order-no');
+                                    if (orderNoBadge && data.order_no) orderNoBadge.textContent = data.order_no;
                                 }
                                 showStage(current + 1);
                                 if (current === 5 && typeof refreshFinalSummary === 'function') refreshFinalSummary();

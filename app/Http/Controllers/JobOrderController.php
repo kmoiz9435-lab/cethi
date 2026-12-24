@@ -17,7 +17,7 @@ class JobOrderController extends Controller
 {
     public function index(Request $request)
     {
-        $orders = $this->filteredQuery($request)->orderByDesc('order_date')->orderByDesc('id')->paginate(10)->withQueryString();
+        $orders = $this->filteredQuery($request)->orderBy('order_date')->orderBy('id')->paginate(10)->withQueryString();
         $counts = JobOrder::statusCounts();
         $total = JobOrder::count();
 
@@ -26,7 +26,7 @@ class JobOrderController extends Controller
 
     public function printList(Request $request)
     {
-        $orders = $this->filteredQuery($request)->orderByDesc('order_date')->orderByDesc('id')->get();
+        $orders = $this->filteredQuery($request)->orderBy('order_date')->orderBy('id')->get();
 
         return view('job_orders.print_list', [
             'orders' => $orders,
@@ -128,8 +128,9 @@ class JobOrderController extends Controller
         if (! empty($data['delivery_date'])) {
             $data['status'] = 'completed';
         }
+        $data['duty'] = $data['duty'] ?? 0;
         $data['insurance_commission_percent'] = $data['insurance_commission_percent'] ?? 0;
-        $data['insurance_commission_amount'] = round(((float) ($data['insurance'] ?? 0)) * ((float) $data['insurance_commission_percent']) / 100, 2);
+        $data['insurance_commission_amount'] = round(((float) ($data['duty'] ?? 0)) * ((float) $data['insurance_commission_percent']) / 100, 2);
         $ceSum = (float) ($data['custom_expense_ao'] ?? 0) + (float) ($data['custom_expense_pa'] ?? 0) + (float) ($data['custom_expense_dc'] ?? 0) + (float) ($data['custom_expense_other'] ?? 0);
         if ($ceSum > 0) {
             $data['custom_expense'] = $ceSum;
@@ -142,6 +143,10 @@ class JobOrderController extends Controller
         $order = JobOrder::create($data);
         $this->saveStages($request, $order);
         log_activity('job_order', "Job Order {$order->order_no} created for {$order->customer->name}");
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['ok' => true, 'id' => $order->id, 'order_no' => $order->order_no]);
+        }
 
         return redirect()->route('job-orders.show', $order)->with('success', "Job Order {$order->order_no} ban gaya.");
     }
@@ -179,8 +184,9 @@ class JobOrderController extends Controller
         if (! empty($data['delivery_date'])) {
             $data['status'] = 'completed';
         }
+        $data['duty'] = $data['duty'] ?? 0;
         $data['insurance_commission_percent'] = $data['insurance_commission_percent'] ?? 0;
-        $data['insurance_commission_amount'] = round(((float) ($data['insurance'] ?? 0)) * ((float) $data['insurance_commission_percent']) / 100, 2);
+        $data['insurance_commission_amount'] = round(((float) ($data['duty'] ?? 0)) * ((float) $data['insurance_commission_percent']) / 100, 2);
         $ceSum = (float) ($data['custom_expense_ao'] ?? 0) + (float) ($data['custom_expense_pa'] ?? 0) + (float) ($data['custom_expense_dc'] ?? 0) + (float) ($data['custom_expense_other'] ?? 0);
         if ($ceSum > 0) {
             $data['custom_expense'] = $ceSum;
