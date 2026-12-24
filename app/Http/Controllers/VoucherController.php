@@ -130,7 +130,10 @@ class VoucherController extends Controller
 
     public function store(Request $request)
     {
+        $staffId = $this->applyUnifiedParty($request);
+
         $data = $this->validated($request);
+        $data['payment_method'] = $data['payment_method'] ?: 'Account';
         $prefix = match ($data['type']) {
             'payment' => 'PV',
             'journal' => 'JV',
@@ -142,6 +145,23 @@ class VoucherController extends Controller
         $data['created_by'] = auth()->id();
 
         $voucher = Voucher::create($data);
+
+        // If a payment voucher is linked to a staff member, mirror it into staff_payments ledger
+        if ($data['type'] === 'payment' && $staffId) {
+            $staffMember = \App\Models\Staff::find($staffId);
+            if ($staffMember) {
+                \App\Models\StaffPayment::create([
+                    'staff_id' => $staffMember->id,
+                    'amount' => $voucher->amount,
+                    'type' => 'advance',
+                    'pay_date' => $voucher->voucher_date,
+                    'payment_method' => $voucher->account?->title ?? $voucher->payment_method,
+                    'notes' => trim("Voucher {$voucher->voucher_no}" . ($voucher->description ? " — {$voucher->description}" : '')),
+                    'created_by' => auth()->id(),
+                ]);
+            }
+        }
+
         log_activity('voucher', "{$voucher->typeLabel($voucher->type)} {$voucher->voucher_no} of " . pkr($voucher->amount) . " ({$voucher->party}) created");
 
         return redirect()->route('vouchers.index', ['type' => $voucher->type])
@@ -155,11 +175,44 @@ class VoucherController extends Controller
 
     public function update(Request $request, Voucher $voucher)
     {
-        $voucher->update($this->validated($request));
+        $this->applyUnifiedParty($request);
+        $data = $this->validated($request);
+        $data['payment_method'] = $data['payment_method'] ?: ($voucher->payment_method ?: 'Account');
+        $voucher->update($data);
         log_activity('voucher', "Voucher {$voucher->voucher_no} updated");
 
         return redirect()->route('vouchers.index', ['type' => $voucher->type])
             ->with('success', "Voucher {$voucher->voucher_no} update ho gaya.");
+    }
+
+    private function applyUnifiedParty(Request $request): mixed
+    {
+        $staffId = $request->input('staff_id');
+        if ($request->filled('unified_party')) {
+            $raw = (string) $request->input('unified_party');
+            [$pType, $pVal] = array_pad(explode(':', $raw, 2), 2, '');
+            if ($pType === 'customer' && $pVal !== '') {
+                $cust = Customer::find($pVal);
+                if ($cust) {
+                    $request->merge(['customer_id' => $cust->id, 'investor_id' => null, 'party' => $cust->name]);
+                }
+            } elseif ($pType === 'investor' && $pVal !== '') {
+                $inv = Investor::find($pVal);
+                if ($inv) {
+                    $request->merge(['investor_id' => $inv->id, 'customer_id' => null, 'party' => $inv->name]);
+                }
+            } elseif ($pType === 'staff' && $pVal !== '') {
+                $st = \App\Models\Staff::find($pVal);
+                if ($st) {
+                    $staffId = $st->id;
+                    $request->merge(['staff_id' => $st->id, 'customer_id' => null, 'investor_id' => null, 'party' => $st->name]);
+                }
+            } elseif (($pType === 'transport' || $pType === 'shipline') && $pVal !== '') {
+                $request->merge(['customer_id' => null, 'investor_id' => null, 'party' => $pVal]);
+            }
+        }
+
+        return $staffId;
     }
 
     public function destroy(Voucher $voucher)
@@ -181,12 +234,55 @@ class VoucherController extends Controller
 
     private function formData(Voucher $voucher): array
     {
+        $customers = Customer::orderBy('name')->get()->map(function ($c) {
+            $billed = (float) JobOrder::where('customer_id', $c->id)->where('status', '!=', 'cancelled')->sum('total_amount');
+            $received = (float) Voucher::where('type', 'receipt')->where('customer_id', $c->id)->sum('amount');
+            $c->outstanding = $billed - $received;
+            return $c;
+        });
+
+        $investors = Investor::orderBy('name')->get()->map(function ($inv) {
+            $given = (float) \App\Models\InvestorTransaction::where('investor_id', $inv->id)->where('type', 'investment')->sum('amount');
+            $returned = (float) \App\Models\InvestorTransaction::where('investor_id', $inv->id)->where('type', 'return')->sum('amount');
+            $paidViaVoucher = (float) Voucher::where('type', 'payment')->where('investor_id', $inv->id)->sum('amount');
+            $inv->outstanding = $given - $returned - $paidViaVoucher;
+            return $inv;
+        });
+
+        $staffMembers = \App\Models\Staff::orderBy('name')->get()->map(function ($st) {
+            $given = (float) $st->payments()->whereIn('type', ['daily', 'advance'])->sum('amount');
+            $spent = (float) $st->expenses()->sum('amount');
+            $st->outstanding = $given - $spent;
+            return $st;
+        });
+
+        $allTransports = \App\Models\Transport::whereNotNull('transport_name')
+            ->where('transport_name', '!=', '')
+            ->get();
+        $paymentVouchers = Voucher::where('type', 'payment')->get();
+        $transporters = $allTransports->groupBy(fn ($t) => trim($t->transport_name))->map(function ($group, $name) use ($paymentVouchers) {
+            $jobIds = $group->pluck('job_order_id')->filter()->unique()->all();
+            $norm = strtolower(trim($name));
+            $total = (float) $group->sum(fn ($t) => $t->totalCost());
+            $paid = (float) $paymentVouchers->filter(function ($v) use ($jobIds, $norm) {
+                return ($v->job_order_id && in_array($v->job_order_id, $jobIds, true))
+                    || strtolower(trim((string) $v->party)) === $norm;
+            })->unique('id')->sum('amount');
+            return [
+                'name' => $name,
+                'outstanding' => $total - $paid,
+            ];
+        })->sortBy('name')->values();
+
         return [
             'voucher' => $voucher,
-            'customers' => Customer::orderBy('name')->get(),
+            'customers' => $customers,
             'orders' => JobOrder::with('customer')->orderByDesc('id')->get(),
             'accounts' => Account::where('is_active', true)->orderBy('code')->get(),
-            'investors' => Investor::orderBy('name')->get(),
+            'investors' => $investors,
+            'staffMembers' => $staffMembers,
+            'transporters' => $transporters,
+            'shippingLines' => \App\Models\ShippingLine::orderBy('name')->get(),
             'methods' => ['Cash', 'Bank Transfer', 'Cheque', 'Online'],
             'types' => Voucher::types(),
         ];
@@ -203,7 +299,7 @@ class VoucherController extends Controller
             'account_id' => ['nullable', 'exists:accounts,id'],
             'investor_id' => ['nullable', 'exists:investors,id'],
             'amount' => ['required', 'numeric', 'min:0.01'],
-            'payment_method' => ['required', 'string', 'max:50'],
+            'payment_method' => ['nullable', 'string', 'max:50'],
             'reference' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:255'],
             'remarks' => ['nullable', 'string', 'max:1000'],

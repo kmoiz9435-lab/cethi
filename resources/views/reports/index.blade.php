@@ -10,7 +10,7 @@
     <div class="page-head">
         <div>
             <h2>Reports</h2>
-            <p>Security deposits, customer ledger, job order profit/loss, expenses, salary aur investors ki reports.</p>
+            <p>Security deposits, customer ledger, job order profit/loss, expenses, staff payments aur investors ki reports.</p>
         </div>
         <div class="head-actions no-print">
             <button type="button" class="btn btn-primary" onclick="window.print()">@include('partials.icon', ['name' => 'print']) Print Report</button>

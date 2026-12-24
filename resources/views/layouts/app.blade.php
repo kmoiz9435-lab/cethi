@@ -219,12 +219,11 @@
         </div>
 
         <div class="nav-dropdown">
-            <button type="button" class="top-nav-link {{ request()->routeIs('investors.*', 'expenses.*', 'staff.*') ? 'active' : '' }}">
+            <button type="button" class="top-nav-link {{ request()->routeIs('investors.*', 'staff.*') ? 'active' : '' }}">
                 @include('partials.icon', ['name' => 'expenses']) Finance &amp; Staff &#9662;
             </button>
             <div class="nav-dropdown-menu">
                 <a class="nav-dropdown-item {{ request()->routeIs('investors.*') ? 'active' : '' }}" href="{{ route('investors.index') }}">@include('partials.icon', ['name' => 'investors']) Investors</a>
-                <a class="nav-dropdown-item {{ request()->routeIs('expenses.*') ? 'active' : '' }}" href="{{ route('expenses.index') }}">@include('partials.icon', ['name' => 'expenses']) Expenses</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('staff.*') && !request()->routeIs('staff.portal') ? 'active' : '' }}" href="{{ route('staff.index') }}">@include('partials.icon', ['name' => 'staff']) Staff</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('staff.portal') ? 'active' : '' }}" href="{{ route('staff.portal') }}">@include('partials.icon', ['name' => 'wallet']) Staff Portal</a>
             </div>
@@ -261,7 +260,6 @@
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'customers' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'customers']) }}">Customer Ledger</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'jobs' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'jobs']) }}">Job Order Profit / Loss</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'expenses' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'expenses']) }}">Expenses</a>
-                <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'salary' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'salary']) }}">Staff Salary</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'staff_payments' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'staff_payments']) }}">Staff Payments</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'investors' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'investors']) }}">Investors</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'clearance' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'clearance']) }}">DO &amp; Clearance</a>

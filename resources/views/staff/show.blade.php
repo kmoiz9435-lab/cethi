@@ -22,8 +22,6 @@
     </div>
 
     <div class="stat-row">
-        <div class="stat"><div class="label">Monthly Salary</div><div class="value">{{ pkr($member->salary) }}</div></div>
-        <div class="stat"><div class="label">Total Salary Paid</div><div class="value v-green">{{ pkr($totals['salary']) }}</div></div>
         <div class="stat"><div class="label">Total Advance</div><div class="value v-gold">{{ pkr($totals['advance']) }}</div></div>
         <div class="stat"><div class="label">Total Bonus</div><div class="value v-purple">{{ pkr($totals['bonus']) }}</div></div>
     </div>
@@ -31,7 +29,7 @@
     <div class="two-col">
         <div class="card">
             <div class="card-head">
-                <div class="card-title">@include('partials.icon', ['name' => 'money']) Salary &amp; Payment History</div>
+                <div class="card-title">@include('partials.icon', ['name' => 'money']) Payment History</div>
             </div>
             <div class="card-body p0">
                 <div class="table-wrap">
@@ -76,7 +74,6 @@
                                 <div class="field">
                                     <label for="type">Type <span class="req">*</span></label>
                                     <select id="type" name="type" required>
-                                        <option value="salary" @selected(old('type') === 'salary')>Salary</option>
                                         <option value="advance" @selected(old('type') === 'advance')>Advance</option>
                                         <option value="bonus" @selected(old('type') === 'bonus')>Bonus</option>
                                     </select>

@@ -16,7 +16,7 @@ class ReportController extends Controller
     public function index(Request $request)
     {
         $tab = $request->query('tab', 'deposits');
-        $allowed = ['activity', 'sheet', 'loading', 'gate_out', 'custom_expenses', 'deposits', 'customers', 'jobs', 'expenses', 'salary', 'staff_payments', 'investors', 'clearance', 'insurance', 'transport', 'port'];
+        $allowed = ['activity', 'sheet', 'loading', 'gate_out', 'custom_expenses', 'deposits', 'customers', 'jobs', 'expenses', 'staff_payments', 'investors', 'clearance', 'insurance', 'transport', 'port'];
         if (! in_array($tab, $allowed, true)) {
             $tab = 'deposits';
         }
@@ -515,7 +515,6 @@ class ReportController extends Controller
                 'customers' => 'Customer Ledger',
                 'jobs' => 'Job Order Profit / Loss',
                 'expenses' => 'Expenses',
-                'salary' => 'Staff Salary',
                 'staff_payments' => 'Staff Payments',
                 'investors' => 'Investors',
                 'clearance' => 'DO & Clearance',

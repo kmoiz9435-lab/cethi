@@ -50,7 +50,86 @@ class ExpenseController extends Controller
 
     public function store(Request $request)
     {
+        // Multi-row Excel-style submission
+        if ($request->has('items') && is_array($request->input('items'))) {
+            $header = $request->validate([
+                'staff_id' => ['nullable', 'exists:staff,id'],
+                'job_order_id' => ['nullable', 'exists:job_orders,id'],
+                'expense_date' => ['required', 'date'],
+                'port_invoice' => ['nullable', 'string', 'max:120'],
+            ]);
+
+            $rows = collect($request->input('items', []))
+                ->map(fn ($r) => [
+                    'category' => trim((string) ($r['category'] ?? '')),
+                    'description' => trim((string) ($r['description'] ?? '')),
+                    'amount' => (float) ($r['amount'] ?? 0),
+                ])
+                ->filter(fn ($r) => $r['category'] !== '' && $r['amount'] > 0)
+                ->values();
+
+            if ($rows->isEmpty()) {
+                return back()->withInput()->withErrors([
+                    'items' => 'Kam az kam ek expense row (Category aur Amount) fill karein.',
+                ]);
+            }
+
+            $totalAmt = (float) $rows->sum('amount');
+
+            if (! empty($header['staff_id'])) {
+                $staff = \App\Models\Staff::find($header['staff_id']);
+                if ($staff) {
+                    $given = (float) $staff->payments()->whereIn('type', ['daily', 'advance'])->sum('amount');
+                    $spent = (float) $staff->expenses()->sum('amount');
+                    $available = $given - $spent;
+                    if ($totalAmt > $available + 0.009) {
+                        return back()->withInput()->withErrors([
+                            'amount' => "{$staff->name} ke paas sirf " . pkr(max(0, $available)) . " balance hai. Total (" . pkr($totalAmt) . ") zyada hai.",
+                        ]);
+                    }
+                }
+            }
+
+            $portInv = trim((string) ($header['port_invoice'] ?? ''));
+            $createdCount = 0;
+            foreach ($rows as $row) {
+                $desc = $row['description'];
+                if ($portInv !== '') {
+                    $desc = trim("Port Inv: {$portInv}" . ($desc !== '' ? " — {$desc}" : ''));
+                }
+                $expense = Expense::create([
+                    'expense_no' => next_number(Expense::class, 'expense_no', 'EX'),
+                    'category' => $row['category'],
+                    'description' => $desc !== '' ? $desc : null,
+                    'amount' => $row['amount'],
+                    'expense_date' => $header['expense_date'],
+                    'job_order_id' => $header['job_order_id'] ?? null,
+                    'staff_id' => $header['staff_id'] ?? null,
+                    'payment_method' => 'Staff Cash',
+                    'created_by' => auth()->id(),
+                ]);
+                log_activity('expense', "Expense {$expense->expense_no} of " . pkr($expense->amount) . " recorded ({$expense->category})");
+                $createdCount++;
+            }
+
+            return redirect()->route('expenses.index')->with('success', "{$createdCount} expense entry(ies) total " . pkr($totalAmt) . " save ho gayi.");
+        }
+
         $data = $this->validated($request);
+        $data['payment_method'] = $data['payment_method'] ?: 'Staff Cash';
+        if (! empty($data['staff_id'])) {
+            $staff = \App\Models\Staff::find($data['staff_id']);
+            if ($staff) {
+                $given = (float) $staff->payments()->whereIn('type', ['daily', 'advance'])->sum('amount');
+                $spent = (float) $staff->expenses()->sum('amount');
+                $available = $given - $spent;
+                if ((float) $data['amount'] > $available + 0.009) {
+                    return back()->withInput()->withErrors([
+                        'amount' => "{$staff->name} ke paas sirf " . pkr(max(0, $available)) . " balance hai. Is se zyada expense nahi ho sakta.",
+                    ]);
+                }
+            }
+        }
         $data['expense_no'] = next_number(Expense::class, 'expense_no', 'EX');
         $data['created_by'] = auth()->id();
         $expense = Expense::create($data);
@@ -66,7 +145,21 @@ class ExpenseController extends Controller
 
     public function update(Request $request, Expense $expense)
     {
-        $expense->update($this->validated($request));
+        $data = $this->validated($request);
+        if (! empty($data['staff_id'])) {
+            $staff = \App\Models\Staff::find($data['staff_id']);
+            if ($staff) {
+                $given = (float) $staff->payments()->whereIn('type', ['daily', 'advance'])->sum('amount');
+                $spent = (float) $staff->expenses()->where('id', '!=', $expense->id)->sum('amount');
+                $available = $given - $spent;
+                if ((float) $data['amount'] > $available + 0.009) {
+                    return back()->withInput()->withErrors([
+                        'amount' => "{$staff->name} ke paas sirf " . pkr(max(0, $available)) . " balance hai. Is se zyada expense nahi ho sakta.",
+                    ]);
+                }
+            }
+        }
+        $expense->update($data);
         log_activity('expense', "Expense {$expense->expense_no} updated");
 
         return redirect()->route('expenses.index')->with('success', "Expense {$expense->expense_no} update ho gaya.");
@@ -83,7 +176,7 @@ class ExpenseController extends Controller
 
     private function filteredQuery(Request $request)
     {
-        $query = Expense::with(['jobOrder.customer', 'vehicle']);
+        $query = Expense::with(['jobOrder.customer', 'vehicle', 'staff']);
 
         if ($request->filled('q')) {
             $q = trim($request->q);
@@ -108,11 +201,21 @@ class ExpenseController extends Controller
 
     private function formData(Expense $expense): array
     {
+        $staffMembers = \App\Models\Staff::orderBy('name')->get()->map(function ($s) use ($expense) {
+            $given = (float) $s->payments()->whereIn('type', ['daily', 'advance'])->sum('amount');
+            $spent = (float) $s->expenses()
+                ->when($expense->exists, fn ($q) => $q->where('id', '!=', $expense->id))
+                ->sum('amount');
+            $s->available_balance = $given - $spent;
+            return $s;
+        });
+
         return [
             'expense' => $expense,
             'categories' => Expense::categories(),
             'orders' => JobOrder::with('customer')->orderByDesc('id')->get(),
             'vehicles' => Vehicle::orderBy('vehicle_no')->get(),
+            'staffMembers' => $staffMembers,
             'methods' => ['Cash', 'Bank Transfer', 'Cheque', 'Online'],
         ];
     }
@@ -125,6 +228,7 @@ class ExpenseController extends Controller
             'amount' => ['required', 'numeric', 'min:0.01'],
             'expense_date' => ['required', 'date'],
             'job_order_id' => ['nullable', 'exists:job_orders,id'],
+            'staff_id' => ['nullable', 'exists:staff,id'],
             'vehicle_id' => ['nullable', 'exists:vehicles,id'],
             'payment_method' => ['required', 'string', 'max:50'],
             'notes' => ['nullable', 'string', 'max:1000'],

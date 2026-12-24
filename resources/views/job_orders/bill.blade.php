@@ -46,8 +46,12 @@
             'iran_to_nimroz' => 'FROM IRAN TO NIMROZ',
         ];
 
+        $receiptCustom = $b['receipt_custom'] ?? [];
+        $withoutCustom = $b['without_custom'] ?? [];
         $voucherGrandTotal = collect($receiptFields)->keys()->sum(fn ($k) => (float) ($r[$k] ?? 0))
-            + collect($withoutFields)->keys()->sum(fn ($k) => (float) ($w[$k] ?? 0));
+            + collect($withoutFields)->keys()->sum(fn ($k) => (float) ($w[$k] ?? 0))
+            + collect($receiptCustom)->sum(fn ($row) => (float) ($row['amount'] ?? 0))
+            + collect($withoutCustom)->sum(fn ($row) => (float) ($row['amount'] ?? 0));
     @endphp
 
     <style>
@@ -131,14 +135,30 @@
                 <table class="bill-tbl">
                     <thead>
                     <tr>
-                        <th colspan="2" style="background:#e2e8f0;">RECEIPT EXPENSES</th>
+                        <th colspan="2" style="background:#e2e8f0;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;">
+                                <span>RECEIPT EXPENSES</span>
+                                <button type="button" class="btn btn-outline btn-sm no-print" id="add-receipt-field" style="padding:2px 8px;font-size:11px;">+ Add Field</button>
+                            </div>
+                        </th>
                     </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="receipt-tbody">
                     @foreach($receiptFields as $key => $label)
                         <tr>
                             <td style="width:66%;font-weight:600;">{{ $label }}</td>
                             <td style="width:34%;"><input type="number" step="0.01" min="0" class="bill-input bill-amt bill-calc" name="bill[receipt][{{ $key }}]" value="{{ $r[$key] ?? '' }}" placeholder="0.00"></td>
+                        </tr>
+                    @endforeach
+                    @foreach($receiptCustom as $idx => $crow)
+                        <tr class="custom-bill-row">
+                            <td style="width:66%;">
+                                <div style="display:flex;gap:4px;align-items:center;">
+                                    <input type="text" class="bill-input" name="bill[receipt_custom][{{ $idx }}][label]" value="{{ $crow['label'] ?? '' }}" placeholder="Custom expense name...">
+                                    <button type="button" class="btn btn-danger btn-sm no-print" onclick="this.closest('tr').remove();window.billRecalc();" title="Remove">&times;</button>
+                                </div>
+                            </td>
+                            <td style="width:34%;"><input type="number" step="0.01" min="0" class="bill-input bill-amt bill-calc" name="bill[receipt_custom][{{ $idx }}][amount]" value="{{ $crow['amount'] ?? '' }}" placeholder="0.00"></td>
                         </tr>
                     @endforeach
                     </tbody>
@@ -147,14 +167,30 @@
                 <table class="bill-tbl">
                     <thead>
                     <tr>
-                        <th colspan="2" style="background:#e2e8f0;">WITHOUT RECEIPT EXPENSES</th>
+                        <th colspan="2" style="background:#e2e8f0;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;">
+                                <span>WITHOUT RECEIPT EXPENSES</span>
+                                <button type="button" class="btn btn-outline btn-sm no-print" id="add-without-field" style="padding:2px 8px;font-size:11px;">+ Add Field</button>
+                            </div>
+                        </th>
                     </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="without-tbody">
                     @foreach($withoutFields as $key => $label)
                         <tr>
                             <td style="width:66%;font-weight:600;">{{ $label }}</td>
                             <td style="width:34%;"><input type="number" step="0.01" min="0" class="bill-input bill-amt bill-calc" name="bill[without_receipt][{{ $key }}]" value="{{ $w[$key] ?? '' }}" placeholder="0.00"></td>
+                        </tr>
+                    @endforeach
+                    @foreach($withoutCustom as $idx => $crow)
+                        <tr class="custom-bill-row">
+                            <td style="width:66%;">
+                                <div style="display:flex;gap:4px;align-items:center;">
+                                    <input type="text" class="bill-input" name="bill[without_custom][{{ $idx }}][label]" value="{{ $crow['label'] ?? '' }}" placeholder="Custom expense name...">
+                                    <button type="button" class="btn btn-danger btn-sm no-print" onclick="this.closest('tr').remove();window.billRecalc();" title="Remove">&times;</button>
+                                </div>
+                            </td>
+                            <td style="width:34%;"><input type="number" step="0.01" min="0" class="bill-input bill-amt bill-calc" name="bill[without_custom][{{ $idx }}][amount]" value="{{ $crow['amount'] ?? '' }}" placeholder="0.00"></td>
                         </tr>
                     @endforeach
                     </tbody>
@@ -183,14 +219,40 @@
 
     <script>
         (function () {
-            const inputs = document.querySelectorAll('.bill-calc');
             const totalEl = document.getElementById('bill-grand-total');
+            let rIdx = {{ count($receiptCustom) }};
+            let wIdx = {{ count($withoutCustom) }};
+
             function recalc() {
                 let sum = 0;
-                inputs.forEach(i => sum += parseFloat(i.value || 0));
+                document.querySelectorAll('.bill-calc').forEach(i => sum += parseFloat(i.value || 0));
                 totalEl.textContent = sum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             }
-            inputs.forEach(i => i.addEventListener('input', recalc));
+            window.billRecalc = recalc;
+
+            document.addEventListener('input', function (e) {
+                if (e.target.classList.contains('bill-calc')) recalc();
+            });
+
+            function addCustomRow(tbodyId, groupName, idx) {
+                const tbody = document.getElementById(tbodyId);
+                const tr = document.createElement('tr');
+                tr.className = 'custom-bill-row';
+                tr.innerHTML = `
+                    <td style="width:66%;">
+                        <div style="display:flex;gap:4px;align-items:center;">
+                            <input type="text" class="bill-input" name="bill[${groupName}][${idx}][label]" placeholder="Custom expense name...">
+                            <button type="button" class="btn btn-danger btn-sm no-print" onclick="this.closest('tr').remove();window.billRecalc();" title="Remove">&times;</button>
+                        </div>
+                    </td>
+                    <td style="width:34%;"><input type="number" step="0.01" min="0" class="bill-input bill-amt bill-calc" name="bill[${groupName}][${idx}][amount]" placeholder="0.00"></td>
+                `;
+                tbody.appendChild(tr);
+                tr.querySelector('input[type="text"]')?.focus();
+            }
+
+            document.getElementById('add-receipt-field')?.addEventListener('click', () => addCustomRow('receipt-tbody', 'receipt_custom', rIdx++));
+            document.getElementById('add-without-field')?.addEventListener('click', () => addCustomRow('without-tbody', 'without_custom', wIdx++));
             recalc();
         })();
     </script>

@@ -13,12 +13,10 @@
         <div><span>Emp No:</span> {{ $member->emp_no }}</div>
         <div><span>Designation:</span> {{ $member->designation ?: '-' }}</div>
         <div><span>Phone:</span> {{ $member->phone ?: '-' }}</div>
-        <div><span>Monthly Salary:</span> <b>{{ pkr($member->salary) }}</b></div>
         <div><span>Status:</span> {{ $member->is_active ? 'Active' : 'Inactive' }}</div>
-        <div><span>Total Salary Paid:</span> {{ pkr($totals['salary']) }}</div>
         <div><span>Total Advance:</span> {{ pkr($totals['advance']) }}</div>
         <div><span>Total Bonus:</span> {{ pkr($totals['bonus']) }}</div>
-        <div><span>Total Paid:</span> <b>{{ pkr($totals['salary'] + $totals['advance'] + $totals['bonus']) }}</b></div>
+        <div><span>Total Paid:</span> <b>{{ pkr($totals['advance'] + $totals['bonus']) }}</b></div>
     </div>
 
     <div class="table-wrap">
@@ -50,7 +48,7 @@
         </table>
     </div>
 
-    <p style="margin-top:14px; font-size:13px;"><b>Total Paid in Words:</b> {{ amount_in_words($totals['salary'] + $totals['advance'] + $totals['bonus']) }}</p>
+    <p style="margin-top:14px; font-size:13px;"><b>Total Paid in Words:</b> {{ amount_in_words($totals['advance'] + $totals['bonus']) }}</p>
 
     <div class="sign-row">
         <div>Employee Signature</div>

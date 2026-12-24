@@ -6,7 +6,7 @@
     <div class="page-head">
         <div>
             <h2>{{ $member->exists ? 'Edit Staff Member' : 'New Staff Member' }}</h2>
-            <p>Employee ki maloomat aur salary.</p>
+            <p>Employee ki maloomat.</p>
         </div>
         <div class="head-actions">
             <a href="{{ $member->exists ? route('staff.show', $member) : route('staff.index') }}" class="btn btn-outline">Back</a>
@@ -39,10 +39,6 @@
                     <div class="field">
                         <label for="joining_date">Joining Date</label>
                         <input type="date" id="joining_date" name="joining_date" value="{{ old('joining_date', $member->joining_date ? \Illuminate\Support\Carbon::parse($member->joining_date)->toDateString() : '') }}">
-                    </div>
-                    <div class="field">
-                        <label for="salary">Monthly Salary (PKR) <span class="req">*</span></label>
-                        <input type="number" id="salary" name="salary" min="0" step="0.01" required value="{{ old('salary', $member->salary ?? 0) }}">
                     </div>
                     @if(! $member->exists)
                         <div class="field">

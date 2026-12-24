@@ -142,7 +142,7 @@ class StaffController extends Controller
     public function storePayment(Request $request, Staff $staff)
     {
         $data = $request->validate([
-            'type' => ['required', 'in:salary,advance,bonus'],
+            'type' => ['required', 'in:advance,bonus'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'pay_date' => ['required', 'date'],
             'for_month' => ['nullable', 'string', 'max:20'],
@@ -173,7 +173,7 @@ class StaffController extends Controller
             'phone' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email', 'max:150'],
             'joining_date' => ['nullable', 'date'],
-            'salary' => ['required', 'numeric', 'min:0'],
+            'salary' => ['nullable', 'numeric', 'min:0'],
             'daily_payment' => ['nullable', 'numeric', 'min:0'],
             'address' => ['nullable', 'string', 'max:1000'],
         ]);

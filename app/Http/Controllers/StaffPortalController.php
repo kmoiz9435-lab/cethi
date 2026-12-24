@@ -67,9 +67,57 @@ class StaffPortalController extends Controller
                 return $row;
             })->values();
 
+            $jobWiseSummary = $expenses->whereNotNull('job_order_id')
+                ->groupBy('job_order_id')
+                ->map(function ($grp) {
+                    $jo = $grp->first()->jobOrder;
+                    return [
+                        'job_order_id' => $jo?->id,
+                        'order_no' => $jo?->order_no ?? '-',
+                        'count' => $grp->count(),
+                        'total' => (float) $grp->sum('amount'),
+                    ];
+                })->sortByDesc('total')->values();
+
+            $generalExpenseTotal = (float) $expenses->whereNull('job_order_id')->sum('amount');
+            $generalExpenseCount = $expenses->whereNull('job_order_id')->count();
+
             $totalGiven = (float) $payments->sum('amount');
             $totalSpent = (float) $expenses->sum('amount');
             $balance = $totalGiven - $totalSpent;
+        }
+
+        $jobWiseSummary = $jobWiseSummary ?? collect();
+        $generalExpenseTotal = $generalExpenseTotal ?? 0.0;
+        $generalExpenseCount = $generalExpenseCount ?? 0;
+
+        $scope = $request->query('scope', 'all');
+        if (! in_array($scope, ['all', 'job', 'general'], true)) {
+            $scope = 'all';
+        }
+        $filteredLedger = match ($scope) {
+            'job' => $ledger->filter(fn ($r) => ! empty($r['job_order']))->values(),
+            'general' => $ledger->filter(fn ($r) => empty($r['job_order']))->values(),
+            default => $ledger,
+        };
+
+        $staffSummaries = collect();
+        $summarySource = ($ownStaff && ! in_array(auth()->user()->role ?? '', ['admin', 'accountant'], true))
+            ? collect([$ownStaff])
+            : $allStaff;
+
+        foreach ($summarySource as $s) {
+            $sGiven = (float) $s->payments()->whereIn('type', ['daily', 'advance'])->sum('amount');
+            $sSpent = (float) $s->expenses()->sum('amount');
+            $staffSummaries->push([
+                'id' => $s->id,
+                'emp_no' => $s->emp_no,
+                'name' => $s->name,
+                'designation' => $s->designation ?: '-',
+                'given' => $sGiven,
+                'spent' => $sSpent,
+                'outstanding' => $sGiven - $sSpent,
+            ]);
         }
 
         $jobOrders = JobOrder::orderByDesc('id')->limit(100)->get(['id', 'order_no']);
@@ -77,7 +125,7 @@ class StaffPortalController extends Controller
         $bankAccounts = \App\Models\Account::orderBy('title')->get();
 
         return view('staff.portal', compact(
-            'member', 'allStaff', 'ledger', 'totalGiven', 'totalSpent', 'balance', 'jobOrders', 'categories', 'bankAccounts'
+            'member', 'allStaff', 'ledger', 'filteredLedger', 'scope', 'totalGiven', 'totalSpent', 'balance', 'jobOrders', 'categories', 'bankAccounts', 'staffSummaries', 'jobWiseSummary', 'generalExpenseTotal', 'generalExpenseCount'
         ));
     }
 

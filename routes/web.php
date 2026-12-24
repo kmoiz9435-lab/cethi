@@ -89,6 +89,8 @@ Route::middleware('auth')->group(function () {
 
     // Vouchers
     Route::get('/vouchers', [VoucherController::class, 'index'])->name('vouchers.index');
+    Route::get('/vouchers/create', [VoucherController::class, 'create'])->name('vouchers.create');
+    Route::post('/vouchers', [VoucherController::class, 'store'])->name('vouchers.store');
     Route::get('/vouchers/print', [VoucherController::class, 'printList'])->name('vouchers.print-list');
     Route::get('/vouchers/{voucher}/print', [VoucherController::class, 'print'])->name('vouchers.print');
 
@@ -172,8 +174,6 @@ Route::middleware('auth')->group(function () {
         Route::put('/expenses/{expense}', [ExpenseController::class, 'update'])->name('expenses.update');
         Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
 
-        Route::get('/vouchers/create', [VoucherController::class, 'create'])->name('vouchers.create');
-        Route::post('/vouchers', [VoucherController::class, 'store'])->name('vouchers.store');
         Route::get('/accounting/journals/create', [VoucherController::class, 'createJournal'])->name('accounting.journals.create');
         Route::post('/accounting/journals', [VoucherController::class, 'storeJournal'])->name('accounting.journals.store');
         Route::get('/vouchers/{voucher}/edit', [VoucherController::class, 'edit'])->name('vouchers.edit');

@@ -6,7 +6,7 @@
     <div class="page-head">
         <div>
             <h2>Staff</h2>
-            <p>Employees, salary aur advance ka record.</p>
+            <p>Employees aur advance ka record.</p>
         </div>
         <div class="head-actions">
             <a href="{{ route('staff.print', request()->query()) }}" target="_blank" class="btn btn-outline">@include('partials.icon', ['name' => 'print']) Print / PDF</a>
@@ -19,7 +19,6 @@
     <div class="stat-row">
         <div class="stat"><div class="label">Total Staff</div><div class="value">{{ $staff->total() }}</div></div>
         <div class="stat"><div class="label">Active Staff</div><div class="value v-green">{{ $activeCount }}</div></div>
-        <div class="stat"><div class="label">Monthly Salary (Active)</div><div class="value">{{ pkr($monthlySalary) }}</div><div class="sub">Total monthly payroll</div></div>
     </div>
 
     <div class="card">
@@ -45,8 +44,6 @@
                         <th>Name</th>
                         <th>Designation</th>
                         <th>Phone</th>
-                        <th class="text-end">Salary</th>
-                        <th class="text-end">Salary Paid</th>
                         <th class="text-end">Advance</th>
                         <th>Status</th>
                         <th class="text-end">Action</th>
@@ -60,8 +57,6 @@
                             <td><a class="link" href="{{ route('staff.show', $s) }}">{{ $s->name }}</a></td>
                             <td>{{ $s->designation ?: '-' }}</td>
                             <td>{{ $s->phone ?: '-' }}</td>
-                            <td class="text-end num">{{ pkr($s->salary) }}</td>
-                            <td class="text-end num v-green">{{ pkr($s->salary_paid) }}</td>
                             <td class="text-end num v-gold">{{ pkr($s->advance_paid) }}</td>
                             <td><span class="badge {{ $s->is_active ? 'badge-completed' : 'badge-cancelled' }}">{{ $s->is_active ? 'Active' : 'Inactive' }}</span></td>
                             <td>

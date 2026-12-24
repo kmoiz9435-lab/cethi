@@ -10,9 +10,7 @@
         </div>
         <div class="head-actions">
             <a href="{{ route('expenses.print', request()->query()) }}" target="_blank" class="btn btn-outline">@include('partials.icon', ['name' => 'print']) Print</a>
-            @if(auth()->user()->canEdit())
-                <a href="{{ route('expenses.create') }}" class="btn btn-primary">@include('partials.icon', ['name' => 'plus']) New Expense</a>
-            @endif
+            <a href="{{ route('expenses.create') }}" class="btn btn-primary">@include('partials.icon', ['name' => 'plus']) New Expense</a>
         </div>
     </div>
 
