@@ -16,7 +16,7 @@ class ReportController extends Controller
     public function index(Request $request)
     {
         $tab = $request->query('tab', 'deposits');
-        $allowed = ['activity', 'sheet', 'loading', 'gate_out', 'custom_expenses', 'deposits', 'customers', 'jobs', 'expenses', 'salary', 'investors', 'clearance', 'insurance', 'transport', 'port'];
+        $allowed = ['activity', 'sheet', 'loading', 'gate_out', 'custom_expenses', 'deposits', 'customers', 'jobs', 'expenses', 'salary', 'staff_payments', 'investors', 'clearance', 'insurance', 'transport', 'port'];
         if (! in_array($tab, $allowed, true)) {
             $tab = 'deposits';
         }
@@ -386,6 +386,47 @@ class ReportController extends Controller
             $data = compact('transportRows', 'transportByCompany');
         }
 
+        if ($tab === 'staff_payments') {
+            $staffList = Staff::with([
+                'payments' => function ($p) use ($from, $to) {
+                    $p->whereIn('type', ['daily', 'advance']);
+                    if ($from) $p->whereDate('pay_date', '>=', $from);
+                    if ($to) $p->whereDate('pay_date', '<=', $to);
+                    $p->orderByDesc('pay_date')->orderByDesc('id');
+                },
+                'expenses' => function ($e) use ($from, $to) {
+                    if ($from) $e->whereDate('expense_date', '>=', $from);
+                    if ($to) $e->whereDate('expense_date', '<=', $to);
+                },
+            ])->orderBy('name');
+
+            if ($q !== '') {
+                $staffList->where(function ($w) use ($q) {
+                    $w->where('name', 'like', "%{$q}%")
+                        ->orWhere('emp_no', 'like', "%{$q}%")
+                        ->orWhere('designation', 'like', "%{$q}%");
+                });
+            }
+
+            $staffPaymentMembers = $staffList->get();
+
+            $assignedPaymentsQuery = \App\Models\StaffPayment::with('staff')
+                ->whereIn('type', ['daily', 'advance'])
+                ->orderByDesc('pay_date')
+                ->orderByDesc('id');
+            if ($from) $assignedPaymentsQuery->whereDate('pay_date', '>=', $from);
+            if ($to) $assignedPaymentsQuery->whereDate('pay_date', '<=', $to);
+            if ($q !== '') {
+                $assignedPaymentsQuery->where(function ($w) use ($q) {
+                    $w->where('notes', 'like', "%{$q}%")
+                        ->orWhereHas('staff', fn ($s) => $s->where('name', 'like', "%{$q}%")->orWhere('emp_no', 'like', "%{$q}%"));
+                });
+            }
+            $assignedPayments = $assignedPaymentsQuery->get();
+
+            $data = compact('staffPaymentMembers', 'assignedPayments');
+        }
+
         if ($tab === 'port') {
             $ptQuery = \App\Models\PortEntry::with(['shippingLine', 'jobOrder.customer'])->orderByDesc('entry_date');
             if ($from) $ptQuery->whereDate('entry_date', '>=', $from);
@@ -415,6 +456,7 @@ class ReportController extends Controller
                 'jobs' => 'Job Order Profit / Loss',
                 'expenses' => 'Expenses',
                 'salary' => 'Staff Salary',
+                'staff_payments' => 'Staff Payments',
                 'investors' => 'Investors',
                 'clearance' => 'DO & Clearance',
                 'insurance' => 'Insurance Ledger',

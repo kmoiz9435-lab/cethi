@@ -230,7 +230,7 @@ class JobOrderController extends Controller
 
     public function print(JobOrder $jobOrder)
     {
-        $jobOrder->load(['customer', 'deposits.shippingLine', 'transports.vehicle', 'portEntries.shippingLine']);
+        $jobOrder->load(['customer', 'deposits.shippingLine', 'deposits.investor', 'transports.vehicle', 'portEntries.shippingLine', 'expenses']);
         return view('job_orders.print', ['order' => $jobOrder]);
     }
 

@@ -48,7 +48,7 @@
             </form>
         </div>
         <div class="card-body p0">
-            <div class="table-wrap" style="overflow:visible;">
+            <div class="table-wrap">
                 <table class="tbl">
                     <thead>
                     <tr>

@@ -1031,6 +1031,112 @@
         </div>
     @endif
 
+    {{-- ============ STAFF PAYMENTS (ASSIGNED CASH) ============ --}}
+    @if($tab === 'staff_payments')
+        @php
+            $spTotalGiven = (float) $staffPaymentMembers->sum(fn ($s) => $s->payments->sum('amount'));
+            $spTotalSpent = (float) $staffPaymentMembers->sum(fn ($s) => $s->expenses->sum('amount'));
+            $spBalance = $spTotalGiven - $spTotalSpent;
+        @endphp
+        <div class="stat-row">
+            <div class="stat"><div class="label">Total Assigned (+)</div><div class="value v-green">{{ pkr($spTotalGiven) }}</div></div>
+            <div class="stat"><div class="label">Total Expenses (-)</div><div class="value v-red">{{ pkr($spTotalSpent) }}</div></div>
+            <div class="stat"><div class="label">Remaining Balance</div><div class="value v-blue">{{ pkr($spBalance) }}</div></div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'staff']) Staff wise Assigned Payments Summary</div></div>
+            <div class="card-body p0">
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th>Emp No.</th>
+                            <th>Staff Member</th>
+                            <th>Designation</th>
+                            <th class="text-end">Assigned (+)</th>
+                            <th class="text-end">Expenses (-)</th>
+                            <th class="text-end">Balance</th>
+                            <th class="no-print">Portal</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @forelse($staffPaymentMembers as $sm)
+                            @php
+                                $mGiven = (float) $sm->payments->sum('amount');
+                                $mSpent = (float) $sm->expenses->sum('amount');
+                                $mBal = $mGiven - $mSpent;
+                            @endphp
+                            <tr>
+                                <td class="strong">{{ $sm->emp_no }}</td>
+                                <td><a class="link" href="{{ route('staff.portal', ['staff_id' => $sm->id]) }}">{{ $sm->name }}</a></td>
+                                <td>{{ $sm->designation ?: '-' }}</td>
+                                <td class="text-end num v-green">{{ pkr($mGiven) }}</td>
+                                <td class="text-end num v-red">{{ pkr($mSpent) }}</td>
+                                <td class="text-end num strong {{ $mBal < 0 ? 'v-red' : 'v-blue' }}">{{ pkr($mBal) }}</td>
+                                <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('staff.portal', ['staff_id' => $sm->id]) }}">Open Portal</a></td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="7" class="empty-row">Koi staff member nahi mila.</td></tr>
+                        @endforelse
+                        </tbody>
+                        @if($staffPaymentMembers->count())
+                            <tfoot>
+                            <tr>
+                                <td colspan="3">Total</td>
+                                <td class="text-end num">{{ pkr($spTotalGiven) }}</td>
+                                <td class="text-end num">{{ pkr($spTotalSpent) }}</td>
+                                <td class="text-end num">{{ pkr($spBalance) }}</td>
+                                <td class="no-print"></td>
+                            </tr>
+                            </tfoot>
+                        @endif
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'chart']) Assigned Payments Record (Date-wise)</div></div>
+            <div class="card-body p0">
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Staff Member</th>
+                            <th>Type</th>
+                            <th>Notes / Purpose</th>
+                            <th class="text-end">Amount (PKR)</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @forelse($assignedPayments as $ap)
+                            <tr>
+                                <td class="nowrap">{{ fmt_date($ap->pay_date) }}</td>
+                                <td><a class="link" href="{{ route('staff.portal', ['staff_id' => $ap->staff_id]) }}">{{ $ap->staff->name ?? '-' }}</a></td>
+                                <td><span class="badge badge-blue">{{ ucfirst($ap->type) }}</span></td>
+                                <td>{{ $ap->notes ?: 'Cash assigned to staff' }}</td>
+                                <td class="text-end num strong v-green">{{ pkr($ap->amount) }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5" class="empty-row">Abhi koi assigned payment record nahi hai.</td></tr>
+                        @endforelse
+                        </tbody>
+                        @if($assignedPayments->count())
+                            <tfoot>
+                            <tr>
+                                <td colspan="4" class="text-end">Total Assigned</td>
+                                <td class="text-end num">{{ pkr($assignedPayments->sum('amount')) }}</td>
+                            </tr>
+                            </tfoot>
+                        @endif
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
+
     {{-- ============ INVESTORS ============ --}}
     @if($tab === 'investors')
         @php

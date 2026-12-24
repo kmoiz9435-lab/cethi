@@ -90,6 +90,43 @@
         .nav-dropdown-item svg { width: 16px; height: 16px; }
         .topbar { display: none !important; }
         .content { padding: 20px 24px !important; max-width: 100% !important; width: 100% !important; margin: 0 !important; box-sizing: border-box; }
+        @media (max-width: 768px) {
+            html, body, .app-shell, .main, .content { max-width: 100vw !important; overflow-x: hidden !important; }
+            .top-header { padding: 8px 12px; gap: 8px; }
+            .top-brand h1 { font-size: 0.98rem; white-space: nowrap; }
+            .top-brand-sub { display: none; }
+            .top-header-right { gap: 6px; }
+            .top-header-right .icon-btn { width: 32px !important; height: 32px !important; }
+            .top-header-right .user-chip { padding: 5px 10px !important; font-size: 0.78rem !important; max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .user-role-text { display: none; }
+            .top-nav { padding: 8px 10px; gap: 4px; flex-wrap: wrap; }
+            .top-nav-link { padding: 6px 10px; font-size: 0.8rem; gap: 5px; }
+            .nav-dropdown-menu { min-width: 220px; max-width: calc(100vw - 24px); max-height: 70vh; overflow-y: auto; top: calc(100% + 6px); padding: 8px; }
+            .nav-dropdown-menu::before { top: -8px; height: 8px; }
+            .content { padding: 12px !important; }
+            .page-head { flex-direction: column; align-items: stretch !important; gap: 10px; margin-bottom: 12px; }
+            .page-head h2 { font-size: 1.2rem; }
+            .head-actions { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+            .head-actions .btn { flex: 1 1 auto; justify-content: center; font-size: 0.8rem; padding: 7px 10px; }
+            .stat-row { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; margin-bottom: 12px !important; }
+            .stat { padding: 10px 12px !important; min-width: 0 !important; }
+            .stat .label { font-size: 0.68rem !important; }
+            .stat .value { font-size: 1.05rem !important; word-break: break-word; }
+            .card-head { flex-direction: column; align-items: stretch !important; gap: 8px; padding: 12px !important; }
+            .card-body { padding: 12px !important; }
+            .card-body.p0 { padding: 0 !important; }
+            .filter-bar { flex-direction: column; align-items: stretch !important; gap: 8px !important; width: 100%; }
+            .filter-bar .field, .filter-bar select, .filter-bar input, .filter-bar .btn { width: 100% !important; min-width: 0 !important; }
+            .table-wrap { width: 100% !important; max-width: 100% !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
+            .tabs { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; gap: 6px !important; padding-bottom: 6px; }
+            .tabs .tab { flex: 0 0 auto; white-space: nowrap; font-size: 0.8rem; padding: 6px 10px; }
+            .form-grid, .form-grid.cols-4, .two-col, .dl { grid-template-columns: 1fr !important; }
+            .form-grid .col-2, .form-grid .full, .dl-item.full { grid-column: 1 / -1 !important; }
+            .tv-row { grid-template-columns: 1fr !important; }
+            .form-actions { flex-direction: column !important; align-items: stretch !important; gap: 8px; }
+            .form-actions > div { width: 100%; display: flex; gap: 8px; }
+            .form-actions .btn { flex: 1; justify-content: center; }
+        }
         @media print {
             .top-header, .top-nav, .topbar, .sidebar, .head-actions, .filter-bar, .row-actions,
             .form-actions, .stage-tab, .no-print, .alert, .nav-dropdown, .icon-btn, .user-chip,
@@ -142,7 +179,7 @@
             </a>
             <div class="nav-dropdown">
                 <button type="button" class="user-chip" style="padding:6px 14px;display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:0.875rem;font-weight:600;">
-                    <span>{{ $user->name }} ({{ ucfirst($user->role) }})</span> &#9662;
+                    <span>{{ $user->name }} <span class="user-role-text">({{ ucfirst($user->role) }})</span></span> &#9662;
                 </button>
                 <div class="nav-dropdown-menu" style="left:auto;right:0;min-width:240px;">
                     <div style="padding:8px 12px 10px;border-bottom:1px solid #e2e8f0;margin-bottom:6px;">
@@ -224,7 +261,8 @@
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'customers' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'customers']) }}">Customer Ledger</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'jobs' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'jobs']) }}">Job Order Profit / Loss</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'expenses' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'expenses']) }}">Expenses</a>
-                <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'staff' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'staff']) }}">Staff Salary</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'salary' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'salary']) }}">Staff Salary</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'staff_payments' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'staff_payments']) }}">Staff Payments</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'investors' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'investors']) }}">Investors</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'clearance' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'clearance']) }}">DO &amp; Clearance</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'insurance' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'insurance']) }}">Insurance Ledger</a>

@@ -30,6 +30,7 @@ class Expense extends Model
     public static function categories(): array
     {
         return [
+            'Custom Expense (A/O)', 'Custom Expense (P/A)', 'Custom Expense (D/C)', 'Custom Expense (Other)',
             'Diesel', 'Port Charges', 'Shipping Line', 'Transport Fare', 'Repairs & Maintenance',
             'Loading / Unloading', 'Office', 'Utilities', 'Food', 'Misc',
         ];

@@ -48,11 +48,11 @@
                                     <option value="{{ $m }}" @selected(old('payment_method', $expense->payment_method ?? 'Cash') === $m)>{{ $m }}</option>
                                 @endforeach
                             </optgroup>
-                            @php $bankAccounts = \App\Models\Account::orderBy('name')->get(); @endphp
+                            @php $bankAccounts = \App\Models\Account::orderBy('title')->get(); @endphp
                             @if($bankAccounts->isNotEmpty())
                                 <optgroup label="Banks &amp; Accounts">
                                     @foreach($bankAccounts as $acc)
-                                        <option value="{{ $acc->name }}" @selected(old('payment_method', $expense->payment_method) === $acc->name)>{{ $acc->name }} ({{ ucfirst($acc->type ?? 'bank') }})</option>
+                                        <option value="{{ $acc->title }}" @selected(old('payment_method', $expense->payment_method) === $acc->title)>{{ $acc->title }} ({{ ucfirst($acc->type ?? 'bank') }})</option>
                                     @endforeach
                                 </optgroup>
                             @endif
