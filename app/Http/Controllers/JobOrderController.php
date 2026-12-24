@@ -236,7 +236,7 @@ class JobOrderController extends Controller
 
     public function bill(JobOrder $jobOrder)
     {
-        $jobOrder->load(['customer', 'deposits.shippingLine', 'transports', 'portEntries']);
+        $jobOrder->load(['customer', 'deposits.shippingLine', 'transports', 'portEntries', 'expenses']);
         return view('job_orders.bill', ['order' => $jobOrder]);
     }
 

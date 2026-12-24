@@ -75,6 +75,9 @@
             <p>Sethi Brothers format ke mutabiq Receipt aur Without-Receipt expenses darj karke print karein.</p>
         </div>
         <div class="head-actions">
+            <button type="button" class="btn btn-outline" id="toggle-exp-summary-btn" title="Quick Expense Summary">
+                @include('partials.icon', ['name' => 'eye']) Expense Summary
+            </button>
             <a href="{{ route('job-orders.show', $order) }}" class="btn btn-outline">Back</a>
             @if(auth()->user()->canEdit())
                 <a href="{{ route('vouchers.create', ['type' => 'receipt', 'job_order_id' => $order->id, 'customer_id' => $order->customer_id, 'party' => $order->customer->name ?? '', 'amount' => $voucherGrandTotal > 0 ? $voucherGrandTotal : null, 'description' => 'Bill settlement against ' . $order->order_no]) }}" class="btn btn-outline">@include('partials.icon', ['name' => 'wallet-in']) Receipt Voucher</a>
@@ -83,6 +86,51 @@
             <button type="button" class="btn btn-dark" onclick="window.print()">@include('partials.icon', ['name' => 'print']) Print Bill</button>
         </div>
     </div>
+
+    @php
+        $sumReceipt = collect($receiptFields)->keys()->sum(fn ($k) => (float) ($r[$k] ?? 0))
+            + collect($receiptCustom)->sum(fn ($row) => (float) ($row['amount'] ?? 0));
+        $sumWithout = collect($withoutFields)->keys()->sum(fn ($k) => (float) ($w[$k] ?? 0))
+            + collect($withoutCustom)->sum(fn ($row) => (float) ($row['amount'] ?? 0));
+        $linkedExpTotal = (float) $order->expenses->sum('amount');
+    @endphp
+    <div id="quick-exp-summary" class="card no-print" style="display:none;max-width:1100px;margin:0 auto 14px;border:1px solid #0f766e;">
+        <div class="card-head" style="background:#f0fdfa;">
+            <div class="card-title">@include('partials.icon', ['name' => 'expenses']) Short Expense Summary — {{ $order->order_no }}</div>
+            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('quick-exp-summary').style.display='none'">Close &times;</button>
+        </div>
+        <div class="card-body">
+            <div class="stat-row" style="margin-bottom:12px;">
+                <div class="stat"><div class="label">Receipt Expenses</div><div class="value v-blue">{{ pkr($sumReceipt) }}</div></div>
+                <div class="stat"><div class="label">Without Receipt</div><div class="value v-gold">{{ pkr($sumWithout) }}</div></div>
+                <div class="stat"><div class="label">Bill Grand Total</div><div class="value v-green">{{ pkr($sumReceipt + $sumWithout) }}</div></div>
+                <div class="stat"><div class="label">Recorded Job Expenses</div><div class="value v-red">{{ pkr($linkedExpTotal) }}</div></div>
+            </div>
+            @if($order->expenses->count())
+                <div class="table-wrap">
+                    <table class="tbl" style="font-size:12.5px;">
+                        <thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="text-end">Amount</th></tr></thead>
+                        <tbody>
+                        @foreach($order->expenses as $ex)
+                            <tr>
+                                <td class="nowrap">{{ fmt_date($ex->expense_date) }}</td>
+                                <td class="strong">{{ $ex->category }}</td>
+                                <td class="muted">{{ $ex->description ?: '-' }}</td>
+                                <td class="text-end num strong">{{ pkr($ex->amount) }}</td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+    </div>
+    <script>
+        document.getElementById('toggle-exp-summary-btn')?.addEventListener('click', function () {
+            const box = document.getElementById('quick-exp-summary');
+            if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
+        });
+    </script>
 
     <form method="POST" action="{{ route('job-orders.bill.save', $order) }}">
         @csrf
