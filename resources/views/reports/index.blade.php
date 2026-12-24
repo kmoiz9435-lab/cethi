@@ -1309,6 +1309,19 @@
 
     {{-- ============ TRANSPORT ============ --}}
     @if($tab === 'transport')
+        @php
+            $trTotalCost = (float) $transportRows->sum(fn ($t) => $t->totalCost());
+            $trTotalPaid = (float) ($transportVouchers ?? collect())->sum('amount');
+            $trTotalBal = $trTotalCost - $trTotalPaid;
+            $trCompleted = $transportRows->where('payment_status', 'completed')->count();
+        @endphp
+        <div class="stat-row">
+            <div class="stat"><div class="label">Total Transport Cost</div><div class="value v-blue">{{ pkr($trTotalCost) }}</div></div>
+            <div class="stat"><div class="label">Total Paid (Vouchers)</div><div class="value v-green">{{ pkr($trTotalPaid) }}</div></div>
+            <div class="stat"><div class="label">Remaining Balance</div><div class="value {{ $trTotalBal > 0 ? 'v-red' : 'v-green' }}">{{ pkr($trTotalBal) }}</div></div>
+            <div class="stat"><div class="label">Payment Completed</div><div class="value">{{ $trCompleted }} / {{ $transportRows->count() }}</div></div>
+        </div>
+
         <div class="card" style="margin-bottom:16px">
             <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'transport']) Transport-wise Ledger Summary</div></div>
             <div class="card-body p0">
@@ -1318,10 +1331,11 @@
                         <tr>
                             <th>Transport Company</th>
                             <th class="text-center">Trips</th>
-                            <th class="text-end">Fare</th>
-                            <th class="text-end">Diesel</th>
-                            <th class="text-end">Other</th>
-                            <th class="text-end">Total</th>
+                            <th class="text-end">Total Cost</th>
+                            <th class="text-end">Paid</th>
+                            <th class="text-end">Remaining</th>
+                            <th>Payment Status</th>
+                            <th class="no-print text-end">Action</th>
                         </tr>
                         </thead>
                         <tbody>
@@ -1329,21 +1343,36 @@
                             <tr>
                                 <td><strong>{{ $tc['name'] }}</strong></td>
                                 <td class="text-center">{{ $tc['trips'] }}</td>
-                                <td class="text-end num">{{ pkr($tc['fare']) }}</td>
-                                <td class="text-end num">{{ pkr($tc['diesel']) }}</td>
-                                <td class="text-end num">{{ pkr($tc['other']) }}</td>
                                 <td class="text-end num"><strong>{{ pkr($tc['total']) }}</strong></td>
+                                <td class="text-end num v-green">{{ pkr($tc['paid']) }}</td>
+                                <td class="text-end num {{ $tc['balance'] > 0 ? 'v-red' : 'v-green' }}"><strong>{{ pkr($tc['balance']) }}</strong></td>
+                                <td>
+                                    @if($tc['payment_status'] === 'completed')
+                                        <span class="badge badge-green">Completed</span>
+                                    @elseif($tc['payment_status'] === 'partial')
+                                        <span class="badge badge-gold">Partial</span>
+                                    @else
+                                        <span class="badge badge-red">Pending</span>
+                                    @endif
+                                </td>
+                                <td class="no-print text-end">
+                                    @if($tc['balance'] > 0)
+                                        <a class="btn btn-primary btn-sm" href="{{ route('vouchers.create', array_filter(['type' => 'payment', 'job_order_id' => $tc['job_order_id'] ?? null, 'party' => $tc['name'] !== 'Direct / Unassigned' ? $tc['name'] : null])) }}">Pay Remaining</a>
+                                    @else
+                                        <span class="muted small">Settled</span>
+                                    @endif
+                                </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="empty-row">Koi transport ledger nahi mila.</td></tr>
+                            <tr><td colspan="7" class="empty-row">Koi transport ledger nahi mila.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
                 </div>
             </div>
         </div>
-        <div class="card">
-            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'transport']) Transport Report</div></div>
+        <div class="card" style="margin-bottom:16px">
+            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'transport']) Transport Trips Report</div></div>
             <div class="card-body p0">
                 <div class="table-wrap">
                     <table class="tbl">
@@ -1353,10 +1382,11 @@
                             <th>Transport</th>
                             <th>Job Order</th>
                             <th>Route</th>
-                            <th>Gate Out Date</th>
-                            <th style="text-align:right">Fare</th>
-                            <th style="text-align:right">Other Expense</th>
-                            <th>Status</th>
+                            <th>Date</th>
+                            <th style="text-align:right">Total Fare</th>
+                            <th style="text-align:right">Paid</th>
+                            <th style="text-align:right">Remaining</th>
+                            <th>Payment</th>
                             <th class="no-print">Invoice</th>
                         </tr>
                         </thead>
@@ -1368,19 +1398,58 @@
                                 <td>@if($tr->jobOrder)<a class="link" href="{{ route('job-orders.show', $tr->jobOrder) }}">{{ $tr->jobOrder->order_no }}</a>@else - @endif</td>
                                 <td>{{ $tr->from_location }} &rarr; {{ $tr->to_location }}</td>
                                 <td>{{ fmt_date($tr->trip_date) }}</td>
-                                <td class="text-end num">{{ pkr($tr->fare_amount) }}</td>
-                                <td class="text-end num">{{ pkr($tr->other_expense) }}</td>
+                                <td class="text-end num">{{ pkr($tr->totalCost()) }}</td>
+                                <td class="text-end num v-green">{{ pkr($tr->paid_amount ?? 0) }}</td>
+                                <td class="text-end num {{ ($tr->balance_amount ?? 0) > 0 ? 'v-red' : 'v-green' }}"><strong>{{ pkr($tr->balance_amount ?? 0) }}</strong></td>
                                 <td>
-                                    @if($tr->status === 'gate_out')
-                                        <span class="badge badge-green">Gate Out</span>
+                                    @if(($tr->payment_status ?? 'pending') === 'completed')
+                                        <span class="badge badge-green">Completed</span>
+                                    @elseif(($tr->payment_status ?? 'pending') === 'partial')
+                                        <span class="badge badge-gold">Partial</span>
                                     @else
-                                        {!! status_badge($tr->status) !!}
+                                        <span class="badge badge-red">Pending</span>
                                     @endif
                                 </td>
                                 <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('transport.print', $tr) }}" target="_blank">Invoice</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="9" class="empty-row">Koi transport record nahi mila.</td></tr>
+                            <tr><td colspan="10" class="empty-row">Koi transport record nahi mila.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'money']) Transport Payment Vouchers History</div></div>
+            <div class="card-body p0">
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th>Voucher No.</th>
+                            <th>Date</th>
+                            <th>Party</th>
+                            <th>Job Order</th>
+                            <th>Account</th>
+                            <th>Method / Ref</th>
+                            <th class="text-end">Amount (PKR)</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @forelse($transportVouchers ?? [] as $tv)
+                            <tr>
+                                <td class="strong">{{ $tv->voucher_no }}</td>
+                                <td>{{ fmt_date($tv->voucher_date) }}</td>
+                                <td>{{ $tv->party ?: '-' }}</td>
+                                <td>@if($tv->jobOrder)<a class="link" href="{{ route('job-orders.show', $tv->jobOrder) }}">{{ $tv->jobOrder->order_no }}</a>@else - @endif</td>
+                                <td>{{ $tv->account->title ?? '-' }}</td>
+                                <td>{{ $tv->payment_method ?: '-' }}@if($tv->reference) <span class="muted">({{ $tv->reference }})</span>@endif</td>
+                                <td class="text-end num strong v-green">{{ pkr($tv->amount) }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="7" class="empty-row">Abhi koi payment voucher linked nahi mila.</td></tr>
                         @endforelse
                         </tbody>
                     </table>

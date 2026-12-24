@@ -36,7 +36,7 @@ class StaffPortalController extends Controller
                     'date' => $p->pay_date,
                     'sort_id' => $p->id,
                     'type' => 'plus',
-                    'title' => ucfirst($p->type) . ' Payment Assigned',
+                    'title' => ucfirst($p->type) . ' Payment Assigned (' . ($p->payment_method ?: 'Cash') . ')',
                     'detail' => $p->notes ?: 'Cash given to staff',
                     'job_order' => null,
                     'plus' => (float) $p->amount,
@@ -74,9 +74,10 @@ class StaffPortalController extends Controller
 
         $jobOrders = JobOrder::orderByDesc('id')->limit(100)->get(['id', 'order_no']);
         $categories = Expense::categories();
+        $bankAccounts = \App\Models\Account::orderBy('title')->get();
 
         return view('staff.portal', compact(
-            'member', 'allStaff', 'ledger', 'totalGiven', 'totalSpent', 'balance', 'jobOrders', 'categories'
+            'member', 'allStaff', 'ledger', 'totalGiven', 'totalSpent', 'balance', 'jobOrders', 'categories', 'bankAccounts'
         ));
     }
 
@@ -110,6 +111,7 @@ class StaffPortalController extends Controller
             'staff_id' => ['required', 'exists:staff,id'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'pay_date' => ['required', 'date'],
+            'payment_method' => ['required', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -120,12 +122,12 @@ class StaffPortalController extends Controller
             'amount' => $data['amount'],
             'type' => 'advance',
             'pay_date' => $data['pay_date'],
-            'payment_method' => 'cash',
+            'payment_method' => $data['payment_method'],
             'notes' => $data['notes'] ?: 'Cash assigned for expenses',
             'created_by' => auth()->id(),
         ]);
 
-        log_activity('staff', pkr($data['amount']) . " cash assigned to {$staff->name}");
+        log_activity('staff', pkr($data['amount']) . " assigned to {$staff->name} via {$data['payment_method']}");
 
         return redirect()->route('staff.portal', ['staff_id' => $staff->id])
             ->with('success', 'Payment (+ Cash) ledger me add ho gayi.');

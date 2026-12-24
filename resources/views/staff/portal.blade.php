@@ -49,7 +49,24 @@
                                 <label>Date *</label>
                                 <input type="date" name="pay_date" required value="{{ now()->toDateString() }}">
                             </div>
-                            <div class="field" style="grid-column:span 2;">
+                            <div class="field">
+                                <label>Bank / Payment Method *</label>
+                                <select name="payment_method" required>
+                                    <optgroup label="Standard Methods">
+                                        <option value="Cash">Cash</option>
+                                        <option value="Cheque">Cheque</option>
+                                        <option value="Online Transfer">Online Transfer</option>
+                                    </optgroup>
+                                    @if(isset($bankAccounts) && $bankAccounts->isNotEmpty())
+                                        <optgroup label="Banks &amp; Accounts">
+                                            @foreach($bankAccounts as $acc)
+                                                <option value="{{ $acc->title }}">{{ $acc->title }} ({{ ucfirst($acc->type ?? 'bank') }})</option>
+                                            @endforeach
+                                        </optgroup>
+                                    @endif
+                                </select>
+                            </div>
+                            <div class="field">
                                 <label>Notes / Purpose</label>
                                 <input type="text" name="notes" placeholder="e.g. Port & transport expenses ke liye cash">
                             </div>

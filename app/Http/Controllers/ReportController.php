@@ -373,17 +373,77 @@ class ReportController extends Controller
                 });
             }
             $transportRows = $trQuery->get();
-            $transportByCompany = $transportRows->groupBy(fn ($t) => $t->transport_name ?: 'Direct / Unassigned')->map(function ($group, $name) {
+
+            $jobOrderIds = $transportRows->pluck('job_order_id')->filter()->unique()->values();
+            $transportNames = $transportRows->pluck('transport_name')->filter()->map(fn ($n) => strtolower(trim($n)))->unique()->values();
+
+            $transportVouchers = Voucher::with(['jobOrder', 'account'])
+                ->where('type', 'payment')
+                ->where(function ($w) use ($jobOrderIds, $transportNames) {
+                    if ($jobOrderIds->isNotEmpty()) {
+                        $w->whereIn('job_order_id', $jobOrderIds);
+                    }
+                    foreach ($transportNames as $tn) {
+                        $w->orWhereRaw('LOWER(TRIM(party)) = ?', [$tn]);
+                    }
+                })
+                ->when($jobOrderIds->isEmpty() && $transportNames->isEmpty(), fn ($w) => $w->whereRaw('1 = 0'))
+                ->orderByDesc('voucher_date')
+                ->orderByDesc('id')
+                ->get();
+
+            $transportRows->each(function ($tr) use ($transportVouchers) {
+                $tName = strtolower(trim((string) $tr->transport_name));
+                $matched = $transportVouchers->filter(function ($v) use ($tr, $tName) {
+                    if ($tr->job_order_id && $v->job_order_id == $tr->job_order_id) {
+                        return true;
+                    }
+                    if ($tName !== '' && strtolower(trim((string) $v->party)) === $tName) {
+                        return true;
+                    }
+                    return false;
+                })->unique('id');
+                $trTotal = (float) $tr->totalCost();
+                $trPaid = (float) $matched->sum('amount');
+                $tr->paid_amount = $trPaid;
+                $tr->balance_amount = $trTotal - $trPaid;
+                $tr->payment_status = $trTotal > 0 && $trPaid >= $trTotal
+                    ? 'completed'
+                    : ($trPaid > 0 ? 'partial' : 'pending');
+            });
+
+            $transportByCompany = $transportRows->groupBy(fn ($t) => $t->transport_name ?: 'Direct / Unassigned')->map(function ($group, $name) use ($transportVouchers) {
+                $jIds = $group->pluck('job_order_id')->filter()->unique()->values()->all();
+                $normName = strtolower(trim((string) $name));
+                $matched = $transportVouchers->filter(function ($v) use ($jIds, $normName) {
+                    if ($v->job_order_id && in_array($v->job_order_id, $jIds, true)) {
+                        return true;
+                    }
+                    if ($normName !== 'direct / unassigned' && strtolower(trim((string) $v->party)) === $normName) {
+                        return true;
+                    }
+                    return false;
+                })->unique('id');
+                $total = (float) $group->sum(fn ($t) => $t->totalCost());
+                $paid = (float) $matched->sum('amount');
+                $balance = $total - $paid;
                 return [
                     'name' => $name,
                     'trips' => $group->count(),
                     'fare' => (float) $group->sum('fare_amount'),
                     'diesel' => (float) $group->sum('diesel_amount'),
                     'other' => (float) $group->sum('other_expense'),
-                    'total' => (float) $group->sum(fn ($t) => $t->totalCost()),
+                    'total' => $total,
+                    'paid' => $paid,
+                    'balance' => $balance,
+                    'job_order_id' => $group->first()?->job_order_id,
+                    'payment_status' => $total > 0 && $paid >= $total
+                        ? 'completed'
+                        : ($paid > 0 ? 'partial' : 'pending'),
                 ];
             })->sortByDesc('total')->values();
-            $data = compact('transportRows', 'transportByCompany');
+
+            $data = compact('transportRows', 'transportByCompany', 'transportVouchers');
         }
 
         if ($tab === 'staff_payments') {
