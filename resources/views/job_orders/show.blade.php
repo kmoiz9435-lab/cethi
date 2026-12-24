@@ -189,46 +189,95 @@
         <div>
             <div class="card">
                 <div class="card-head">
-                    <div class="card-title">@include('partials.icon', ['name' => 'chart']) Profit Summary</div>
+                    <div class="card-title">@include('partials.icon', ['name' => 'chart']) Summary</div>
                 </div>
                 <div class="card-body">
                     @php
-                        $transportCost = $order->transportCost();
-                        $portCost = $order->portCost();
-                        $expenseCost = $order->expenseCost();
-                        $totalCost = $order->totalCost();
-                        $profit = $order->profit();
+                        $transportCost = (float) $order->transportCost();
+                        $expenseCost = (float) $order->expenseCost();
+                        $depositTotal = (float) $order->deposits->sum('deposit_amount');
+                        $dutyAmt = (float) ($order->duty ?? 0);
+                        $insCommAmt = (float) ($order->insurance_commission_amount ?? 0);
+                        $paidVouchers = $order->vouchers->where('type', 'payment');
+                        $totalPaidVouchers = (float) $paidVouchers->sum('amount');
+                        $receiptVouchers = $order->vouchers->where('type', 'receipt');
+                        $totalReceivedVouchers = (float) $receiptVouchers->sum('amount');
+                        $trRemaining = max(0, $transportCost - $totalPaidVouchers);
+                        $trStatus = $transportCost <= 0 ? 'none' : ($totalPaidVouchers >= $transportCost ? 'paid' : ($totalPaidVouchers > 0 ? 'partial' : 'pending'));
                     @endphp
-                    <div class="dl" style="grid-template-columns:1fr">
-                        <div class="dl-item">
-                            <div class="dt">Order Revenue</div>
-                            <div class="dd">{{ pkr($order->total_amount) }}</div>
-                        </div>
-                        <div class="dl-item">
-                            <div class="dt">Transport Cost</div>
-                            <div class="dd v-red">− {{ pkr($transportCost) }}</div>
-                        </div>
-                        <div class="dl-item">
-                            <div class="dt">Port Charges</div>
-                            <div class="dd v-red">− {{ pkr($portCost) }}</div>
-                        </div>
-                        <div class="dl-item">
-                            <div class="dt">Direct Expenses</div>
-                            <div class="dd v-red">− {{ pkr($expenseCost) }}</div>
-                        </div>
-                        <div class="dl-item" style="border-bottom:none">
-                            <div class="dt">Estimated Profit</div>
-                            <div class="dd" style="font-size:20px; font-weight:800; color:{{ $profit < 0 ? '#b91c1c' : '#15803d' }}">{{ pkr($profit) }}</div>
-                        </div>
+                    <div class="table-wrap">
+                        <table class="tbl" style="font-size:12.5px;">
+                            <thead>
+                            <tr>
+                                <th>Party / Head</th>
+                                <th class="text-end">Total</th>
+                                <th class="text-end">Paid</th>
+                                <th class="text-end">Remaining</th>
+                                <th>Status</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr>
+                                <td><strong>Customer (Received)</strong><div class="muted small">{{ $order->customer->name ?? '-' }}</div></td>
+                                <td class="text-end num">{{ pkr($order->total_amount ?? 0) }}</td>
+                                <td class="text-end num v-green">{{ pkr($totalReceivedVouchers) }}</td>
+                                <td class="text-end num">{{ pkr(max(0, (float)($order->total_amount ?? 0) - $totalReceivedVouchers)) }}</td>
+                                <td>{!! $totalReceivedVouchers > 0 ? '<span class="badge badge-green">Received</span>' : '<span class="badge badge-blue">Pending</span>' !!}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Transport</strong><div class="muted small">{{ $order->transports->first()?->transport_name ?: '-' }}</div></td>
+                                <td class="text-end num">{{ pkr($transportCost) }}</td>
+                                <td class="text-end num v-green">{{ pkr($totalPaidVouchers) }}</td>
+                                <td class="text-end num {{ $trRemaining > 0 ? 'v-red' : 'v-green' }}">{{ pkr($trRemaining) }}</td>
+                                <td>
+                                    @if($trStatus === 'paid')
+                                        <span class="badge badge-green">Paid</span>
+                                    @elseif($trStatus === 'partial')
+                                        <span class="badge badge-gold">Partial</span>
+                                    @elseif($trStatus === 'pending')
+                                        <span class="badge badge-red">Pending</span>
+                                    @else
+                                        <span class="muted small">-</span>
+                                    @endif
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>Duty (Customs)</strong></td>
+                                <td class="text-end num">{{ pkr($dutyAmt) }}</td>
+                                <td class="text-end num muted">-</td>
+                                <td class="text-end num">{{ pkr($dutyAmt) }}</td>
+                                <td><span class="muted small">{{ $dutyAmt > 0 ? 'Recorded' : '-' }}</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Insurance Comm.</strong><div class="muted small">{{ $order->insurance_company ?: '-' }}</div></td>
+                                <td class="text-end num">{{ pkr($insCommAmt) }}</td>
+                                <td class="text-end num muted">-</td>
+                                <td class="text-end num">{{ pkr($insCommAmt) }}</td>
+                                <td><span class="muted small">{{ $insCommAmt > 0 ? 'Payable' : '-' }}</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Security Deposit</strong><div class="muted small">{{ $order->deposits->first()?->shippingLine?->name ?: '-' }}</div></td>
+                                <td class="text-end num">{{ pkr($depositTotal) }}</td>
+                                <td class="text-end num muted">-</td>
+                                <td class="text-end num">{{ pkr($depositTotal) }}</td>
+                                <td><span class="muted small">{{ $depositTotal > 0 ? 'Held' : '-' }}</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Expenses (Job)</strong><div class="muted small">{{ $order->expenses->count() }} entry(ies)</div></td>
+                                <td class="text-end num">{{ pkr($expenseCost) }}</td>
+                                <td class="text-end num v-green">{{ pkr($expenseCost) }}</td>
+                                <td class="text-end num">PKR 0</td>
+                                <td><span class="badge badge-green">{{ $expenseCost > 0 ? 'Paid' : '-' }}</span></td>
+                            </tr>
+                            </tbody>
+                        </table>
                     </div>
-                    @if(auth()->user()->canEdit())
-                        <div class="form-actions" style="margin-top:14px; padding-top:12px; justify-content:flex-start; gap:7px">
-                            <a href="{{ route('deposits.create', ['job_order_id' => $order->id]) }}" class="btn btn-outline btn-sm">+ Deposit</a>
-                            <a href="{{ route('transport.create', ['job_order_id' => $order->id]) }}" class="btn btn-outline btn-sm">+ Trip</a>
-                            <a href="{{ route('port.create', ['job_order_id' => $order->id]) }}" class="btn btn-outline btn-sm">+ Port Entry</a>
-                            <a href="{{ route('expenses.create', ['job_order_id' => $order->id]) }}" class="btn btn-outline btn-sm">+ Expense</a>
-                        </div>
-                    @endif
+                    <div class="form-actions" style="margin-top:14px; padding-top:12px; justify-content:flex-start; gap:7px">
+                        <a href="{{ route('deposits.create', ['job_order_id' => $order->id]) }}" class="btn btn-outline btn-sm">+ Deposit</a>
+                        <a href="{{ route('transport.create', ['job_order_id' => $order->id]) }}" class="btn btn-outline btn-sm">+ Trip</a>
+                        <a href="{{ route('port.create', ['job_order_id' => $order->id]) }}" class="btn btn-outline btn-sm">+ Port Entry</a>
+                        <a href="{{ route('expenses.create', ['job_order_id' => $order->id]) }}" class="btn btn-outline btn-sm">+ Expense</a>
+                    </div>
                 </div>
             </div>
 
