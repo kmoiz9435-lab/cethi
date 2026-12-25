@@ -126,7 +126,10 @@
                             <td class="text-end num strong">{{ pkr($voucher->amount) }}</td>
                             <td>
                                 <div class="row-actions" style="justify-content:flex-end">
-                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('vouchers.print', $voucher) }}" target="_blank" title="Print">@include('partials.icon', ['name' => 'print'])</a>
+                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('vouchers.print', $voucher) }}" title="Print">@include('partials.icon', ['name' => 'print'])</a>
+                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('vouchers.create', array_filter(['type' => $voucher->type, 'account_id' => $voucher->account_id, 'customer_id' => $voucher->customer_id, 'investor_id' => $voucher->investor_id, 'job_order_id' => $voucher->job_order_id, 'party' => $voucher->party, 'amount' => $voucher->amount, 'description' => $voucher->description])) }}" title="Clone / New Payment (Same Party)">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                    </a>
                                     @if(auth()->user()->canEdit())
                                         <a class="btn btn-outline btn-icon btn-sm" href="{{ route('vouchers.edit', $voucher) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>
                                         <form class="inline" method="POST" action="{{ route('vouchers.destroy', $voucher) }}" data-confirm="Voucher {{ $voucher->voucher_no }} delete karna hai?">

@@ -64,7 +64,11 @@
                         elseif (request('staff_id')) $selectedUnified = 'staff:' . request('staff_id');
                         elseif ($voucher->party) {
                             $matchTr = $transporters->first(fn ($t) => strtolower($t['name']) === strtolower($voucher->party));
+                            $matchSt = $staffMembers->first(fn ($s) => strtolower($s->name) === strtolower($voucher->party));
+                            $matchSl = $shippingLines->first(fn ($s) => strtolower($s->name) === strtolower($voucher->party));
                             if ($matchTr) $selectedUnified = 'transport:' . $matchTr['name'];
+                            elseif ($matchSt) $selectedUnified = 'staff:' . $matchSt->id;
+                            elseif ($matchSl) $selectedUnified = 'shipline:' . $matchSl->name;
                         }
                     }
                 @endphp

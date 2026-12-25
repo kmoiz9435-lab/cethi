@@ -64,6 +64,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/deposits/{deposit}', [DepositController::class, 'show'])->name('deposits.show');
     Route::get('/deposits/{deposit}/print', [DepositController::class, 'print'])->name('deposits.print');
     Route::get('/shipping-lines', [ShippingLineController::class, 'index'])->name('shipping-lines.index');
+    Route::get('/shipping-lines/{shippingLine}/print', [ShippingLineController::class, 'print'])->name('shipping-lines.print');
 
     // Transport
     Route::get('/transport', [TransportController::class, 'index'])->name('transport.index');

@@ -17,7 +17,7 @@ class JobOrderController extends Controller
 {
     public function index(Request $request)
     {
-        $orders = $this->filteredQuery($request)->orderBy('order_date')->orderBy('id')->paginate(10)->withQueryString();
+        $orders = $this->filteredQuery($request)->orderByDesc('order_date')->orderByDesc('id')->paginate(10)->withQueryString();
         $counts = JobOrder::statusCounts();
         $total = JobOrder::count();
 
@@ -26,12 +26,12 @@ class JobOrderController extends Controller
 
     public function printList(Request $request)
     {
-        $orders = $this->filteredQuery($request)->orderBy('order_date')->orderBy('id')->get();
+        $orders = $this->filteredQuery($request)->orderByDesc('order_date')->orderByDesc('id')->get();
 
         return view('job_orders.print_list', [
             'orders' => $orders,
             'totalAmount' => (float) $orders->sum('total_amount'),
-            'filters' => $request->only(['q', 'status']),
+            'filters' => $request->only(['q', 'status', 'from', 'to']),
         ]);
     }
 
@@ -49,6 +49,12 @@ class JobOrderController extends Controller
         }
         if ($request->filled('status')) {
             $query->where('status', $request->status);
+        }
+        if ($request->filled('from')) {
+            $query->whereDate('order_date', '>=', $request->from);
+        }
+        if ($request->filled('to')) {
+            $query->whereDate('order_date', '<=', $request->to);
         }
 
         return $query;

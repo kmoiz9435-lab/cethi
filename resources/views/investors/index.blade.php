@@ -53,7 +53,10 @@
                     </thead>
                     <tbody>
                     @forelse($investors as $inv)
-                        @php $net = (float) $inv->invested - (float) $inv->withdrawn; @endphp
+                        @php
+                            $net = (float) $inv->invested - (float) $inv->withdrawn;
+                            $lastInvTxn = $inv->transactions()->orderByDesc('txn_date')->orderByDesc('id')->first();
+                        @endphp
                         <tr>
                             <td class="muted">{{ $investors->firstItem() + $loop->index }}</td>
                             <td><a class="link" href="{{ route('investors.show', $inv) }}">{{ $inv->name }}</a></td>
@@ -64,7 +67,10 @@
                             <td class="text-end num strong">{{ pkr($net) }}</td>
                             <td>
                                 <div class="row-actions" style="justify-content:flex-end">
-                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('investors.print-statement', $inv) }}" target="_blank" title="Print / PDF">@include('partials.icon', ['name' => 'print'])</a>
+                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('vouchers.create', array_filter(['type' => 'payment', 'investor_id' => $inv->id, 'party' => $inv->name, 'amount' => $lastInvTxn?->amount])) }}" title="Clone / New Payment">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                    </a>
+                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('investors.print-statement', $inv) }}" title="Print / PDF">@include('partials.icon', ['name' => 'print'])</a>
                                     <a class="btn btn-outline btn-icon btn-sm" href="{{ route('investors.show', $inv) }}" title="View">@include('partials.icon', ['name' => 'eye'])</a>
                                     @if(auth()->user()->canEdit())
                                         <a class="btn btn-outline btn-icon btn-sm" href="{{ route('investors.edit', $inv) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>

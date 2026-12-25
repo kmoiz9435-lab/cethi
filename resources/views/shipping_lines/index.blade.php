@@ -9,6 +9,7 @@
             <p>Jin shipping lines ke paas security deposits jama hote hain unki list aur line-wise hisab.</p>
         </div>
         <div class="head-actions">
+            <button type="button" class="btn btn-outline" onclick="window.print()">@include('partials.icon', ['name' => 'print']) Print / PDF</button>
             <a href="{{ route('deposits.index') }}" class="btn btn-outline">Deposits</a>
             @if(auth()->user()->canEdit())
                 <a href="{{ route('shipping-lines.create') }}" class="btn btn-primary">@include('partials.icon', ['name' => 'plus']) New Shipping Line</a>
@@ -61,6 +62,7 @@
                             <td class="text-end num strong {{ $outstanding > 0 ? 'v-red' : '' }}">{{ pkr($outstanding) }}</td>
                             <td>
                                 <div class="row-actions" style="justify-content:flex-end">
+                                    <a class="btn btn-outline btn-icon btn-sm" href="{{ route('shipping-lines.print', $line) }}" title="Print / PDF">@include('partials.icon', ['name' => 'print'])</a>
                                     <a class="btn btn-outline btn-icon btn-sm" href="{{ route('deposits.index', ['line' => $line->id]) }}" title="Deposits">@include('partials.icon', ['name' => 'eye'])</a>
                                     @if(auth()->user()->canEdit())
                                         <a class="btn btn-outline btn-icon btn-sm" href="{{ route('shipping-lines.edit', $line) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>

@@ -66,6 +66,16 @@ class ShippingLineController extends Controller
         return redirect()->route('shipping-lines.index')->with('success', "Shipping line {$name} delete ho gayi.");
     }
 
+    public function print(ShippingLine $shippingLine)
+    {
+        $shippingLine->load(['deposits.jobOrder.customer']);
+        $deposited = (float) $shippingLine->deposits->sum('deposit_amount');
+        $refunded = (float) $shippingLine->deposits->sum('refund_amount');
+        $outstanding = (float) $shippingLine->deposits->sum(fn ($d) => $d->outstanding());
+
+        return view('shipping_lines.print', compact('shippingLine', 'deposited', 'refunded', 'outstanding'));
+    }
+
     private function validated(Request $request, ?int $ignoreId = null): array
     {
         return $request->validate([

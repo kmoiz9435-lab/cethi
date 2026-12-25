@@ -41,14 +41,29 @@
                         @endforeach
                     </select>
                 </div>
+                <div class="field">
+                    <label>From Date</label>
+                    <input type="date" name="from" value="{{ request('from') }}">
+                </div>
+                <div class="field">
+                    <label>To Date</label>
+                    <input type="date" name="to" value="{{ request('to') }}">
+                </div>
                 <button class="btn btn-dark" type="submit">Filter</button>
-                @if(request()->hasAny(['q', 'status']))
+                @if(request()->hasAny(['q', 'status', 'from', 'to']))
                     <a href="{{ route('job-orders.index') }}" class="btn btn-outline">Reset</a>
                 @endif
             </form>
         </div>
         <div class="card-body p0">
-            <div class="table-wrap">
+            <style>
+                @media (min-width: 769px) {
+                    .job-orders-table-wrap { overflow: visible !important; }
+                }
+                .job-orders-table-wrap .dropdown-menu { min-width: 195px !important; }
+                .job-orders-table-wrap .dropdown-item { white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+            </style>
+            <div class="table-wrap job-orders-table-wrap">
                 <table class="tbl">
                     <thead>
                     <tr>
@@ -120,16 +135,12 @@
                             <td class="text-end">
                                 <div class="dropdown" style="display:inline-block;">
                                     <button type="button" class="btn btn-outline btn-sm" data-dropdown-toggle>Actions &#9662;</button>
-                                    <div class="dropdown-menu" style="right:0;left:auto;min-width:170px;text-align:left;">
+                                    <div class="dropdown-menu" style="right:0;left:auto;min-width:195px;text-align:left;@if($loop->remaining < 2) bottom:calc(100% + 4px);top:auto; @endif">
                                         <a class="dropdown-item" href="{{ route('job-orders.print', $order) }}" target="_blank">@include('partials.icon', ['name' => 'print']) Print / PDF</a>
                                         <a class="dropdown-item" href="{{ route('job-orders.bill', $order) }}">@include('partials.icon', ['name' => 'money']) Bill / Expense Sheet</a>
                                         <a class="dropdown-item" href="{{ route('job-orders.show', $order) }}">@include('partials.icon', ['name' => 'eye']) View</a>
                                         @if(auth()->user()->canEdit())
                                             <a class="dropdown-item" href="{{ route('job-orders.edit', $order) }}">@include('partials.icon', ['name' => 'edit']) Edit</a>
-                                            <form method="POST" action="{{ route('job-orders.destroy', $order) }}" data-confirm="Job Order {{ $order->order_no }} delete karna hai?">
-                                                @csrf @method('DELETE')
-                                                <button class="dropdown-item" type="submit" style="color:#dc2626;width:100%;text-align:left;background:none;border:none;cursor:pointer;">@include('partials.icon', ['name' => 'trash']) Delete</button>
-                                            </form>
                                         @endif
                                     </div>
                                 </div>
