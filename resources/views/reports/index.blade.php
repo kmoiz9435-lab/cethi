@@ -27,13 +27,39 @@
         <div class="card-body">
             <form class="filter-bar" style="margin:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;" method="GET" action="{{ route('reports') }}">
                 <input type="hidden" name="tab" value="{{ $tab }}">
-                @php $filterCustomers = $customers ?? \App\Models\Customer::orderBy('name')->get(['id', 'name']); @endphp
-                <select name="customer_id" style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;height:38px;min-width:170px;">
-                    <option value="">All Customers</option>
-                    @foreach($filterCustomers as $c)
-                        <option value="{{ $c->id }}" @selected(request('customer_id') == $c->id)>{{ $c->name }}</option>
-                    @endforeach
-                </select>
+                @if($tab === 'transport')
+                    @php $filterTransporters = \App\Models\Transport::whereNotNull('transport_name')->distinct()->orderBy('transport_name')->pluck('transport_name'); @endphp
+                    <select name="transport_name" style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;height:38px;min-width:170px;">
+                        <option value="">All Transporters</option>
+                        @foreach($filterTransporters as $tn)
+                            <option value="{{ $tn }}" @selected(request('transport_name') === $tn)>{{ $tn }}</option>
+                        @endforeach
+                    </select>
+                @elseif($tab === 'investors')
+                    @php $filterInvestors = \App\Models\Investor::orderBy('name')->get(['id', 'name']); @endphp
+                    <select name="investor_id" style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;height:38px;min-width:170px;">
+                        <option value="">All Investors</option>
+                        @foreach($filterInvestors as $inv)
+                            <option value="{{ $inv->id }}" @selected(request('investor_id') == $inv->id)>{{ $inv->name }}</option>
+                        @endforeach
+                    </select>
+                @elseif(in_array($tab, ['deposits', 'shipping_lines'], true))
+                    @php $filterLines = \App\Models\ShippingLine::orderBy('name')->get(['id', 'name']); @endphp
+                    <select name="shipping_line_id" style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;height:38px;min-width:170px;">
+                        <option value="">All Shipping Lines</option>
+                        @foreach($filterLines as $sl)
+                            <option value="{{ $sl->id }}" @selected(request('shipping_line_id') == $sl->id)>{{ $sl->name }}</option>
+                        @endforeach
+                    </select>
+                @elseif(in_array($tab, ['activity', 'sheet', 'loading', 'gate_out', 'custom_expenses', 'customers', 'jobs', 'clearance'], true))
+                    @php $filterCustomers = $customers ?? \App\Models\Customer::orderBy('name')->get(['id', 'name']); @endphp
+                    <select name="customer_id" style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;height:38px;min-width:170px;">
+                        <option value="">All Customers</option>
+                        @foreach($filterCustomers as $c)
+                            <option value="{{ $c->id }}" @selected(request('customer_id') == $c->id)>{{ $c->name }}</option>
+                        @endforeach
+                    </select>
+                @endif
                 <input type="text" name="q" value="{{ request('q') }}" placeholder="Search by name / no..." style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;height:38px;min-width:190px;">
                 @if($tab === 'gate_out')
                     <select name="go_status">
@@ -702,6 +728,55 @@
                             </tr>
                         @empty
                             <tr><td colspan="9" class="empty-row">Zabardast! Koi deposit pending nahi hai.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- ============ SHIPPING LINES ============ --}}
+    @if($tab === 'shipping_lines')
+        <div class="stat-row">
+            <div class="stat"><div class="label">Total Entries</div><div class="value">{{ $shippingLineDeposits->count() }}</div></div>
+            <div class="stat"><div class="label">Total Deposit Paid</div><div class="value v-blue">{{ pkr($shippingLineDeposits->sum('deposit_amount')) }}</div></div>
+            <div class="stat"><div class="label">Total Refunded</div><div class="value v-green">{{ pkr($shippingLineDeposits->sum('refund_amount')) }}</div></div>
+            <div class="stat"><div class="label">Outstanding</div><div class="value v-red">{{ pkr($shippingLineDeposits->sum(fn($d) => $d->outstanding())) }}</div></div>
+        </div>
+        <div class="card">
+            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'deposits']) Shipping Line-wise Payments &amp; Deposits</div></div>
+            <div class="card-body p0">
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Shipping Line</th>
+                            <th>Job Order</th>
+                            <th>Customer</th>
+                            <th>Container No.</th>
+                            <th class="text-end">Deposit Paid</th>
+                            <th class="text-end">DO Payment</th>
+                            <th class="text-end">Refunded</th>
+                            <th class="text-end">Outstanding</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @forelse($shippingLineDeposits as $d)
+                            <tr>
+                                <td class="nowrap">{{ fmt_date($d->deposit_date) }}</td>
+                                <td class="strong">{{ $d->shippingLine->name ?? '-' }}</td>
+                                <td>@if($d->jobOrder)<a class="link" href="{{ route('job-orders.show', $d->jobOrder) }}">{{ $d->jobOrder->order_no }}</a>@else - @endif</td>
+                                <td>{{ $d->jobOrder?->customer?->name ?? '-' }}</td>
+                                <td>{{ $d->container_no ?: '-' }}</td>
+                                <td class="text-end num">{{ pkr($d->deposit_amount) }}</td>
+                                <td class="text-end num">{{ pkr($d->jobOrder?->do_payment_amount ?? 0) }}</td>
+                                <td class="text-end num v-green">{{ pkr($d->refund_amount) }}</td>
+                                <td class="text-end num strong {{ $d->outstanding() > 0 ? 'v-red' : 'v-green' }}">{{ pkr($d->outstanding()) }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="9" class="empty-row">Koi shipping line record nahi mila.</td></tr>
                         @endforelse
                         </tbody>
                     </table>

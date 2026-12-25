@@ -203,26 +203,22 @@
     <nav class="top-nav">
         <a class="top-nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}">@include('partials.icon', ['name' => 'dashboard']) Dashboard</a>
 
-        <div class="nav-dropdown">
-            <button type="button" class="top-nav-link {{ request()->routeIs('job-orders.*', 'transport.*', 'vehicles.*', 'port.*', 'deposits.*', 'shipping-lines.*', 'customers.*') ? 'active' : '' }}">
-                @include('partials.icon', ['name' => 'job']) Management &#9662;
-            </button>
-            <div class="nav-dropdown-menu">
-                <a class="nav-dropdown-item {{ request()->routeIs('job-orders.*') ? 'active' : '' }}" href="{{ route('job-orders.index') }}">@include('partials.icon', ['name' => 'job']) Job Orders</a>
-                <a class="nav-dropdown-item {{ request()->routeIs('transport.*', 'vehicles.*') ? 'active' : '' }}" href="{{ route('transport.index') }}">@include('partials.icon', ['name' => 'transport']) Transport</a>
-                <a class="nav-dropdown-item {{ request()->routeIs('port.*') ? 'active' : '' }}" href="{{ route('port.index') }}">@include('partials.icon', ['name' => 'port']) Port</a>
-                <a class="nav-dropdown-item {{ request()->routeIs('deposits.*') ? 'active' : '' }}" href="{{ route('deposits.index') }}">@include('partials.icon', ['name' => 'deposits']) Shipline / Deposits</a>
-                <a class="nav-dropdown-item {{ request()->routeIs('empty-returns.*') ? 'active' : '' }}" href="{{ route('empty-returns.index') }}">@include('partials.icon', ['name' => 'transport']) Empty Returns</a>
-                <a class="nav-dropdown-item {{ request()->routeIs('shipping-lines.*') ? 'active' : '' }}" href="{{ route('shipping-lines.index') }}">@include('partials.icon', ['name' => 'lines']) Shipping Lines</a>
-                <a class="nav-dropdown-item {{ request()->routeIs('customers.*') ? 'active' : '' }}" href="{{ route('customers.index') }}">@include('partials.icon', ['name' => 'customers']) Customers</a>
-            </div>
-        </div>
+        <a class="top-nav-link {{ request()->routeIs('job-orders.*') ? 'active' : '' }}" href="{{ route('job-orders.index') }}">
+            @include('partials.icon', ['name' => 'job']) Job Orders
+        </a>
+
+        <a class="top-nav-link {{ request()->routeIs('empty-returns.*') ? 'active' : '' }}" href="{{ route('empty-returns.index') }}">
+            @include('partials.icon', ['name' => 'transport']) Empty Returns
+        </a>
 
         <div class="nav-dropdown">
-            <button type="button" class="top-nav-link {{ request()->routeIs('investors.*', 'staff.*') ? 'active' : '' }}">
-                @include('partials.icon', ['name' => 'expenses']) Finance &amp; Staff &#9662;
+            <button type="button" class="top-nav-link {{ request()->routeIs('transport.*', 'vehicles.*', 'shipping-lines.*', 'customers.*', 'investors.*', 'staff.*') ? 'active' : '' }}">
+                @include('partials.icon', ['name' => 'customers']) Parties &amp; Staff &#9662;
             </button>
             <div class="nav-dropdown-menu">
+                <a class="nav-dropdown-item {{ request()->routeIs('transport.*', 'vehicles.*') ? 'active' : '' }}" href="{{ route('transport.index') }}">@include('partials.icon', ['name' => 'transport']) Transport</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('shipping-lines.*') ? 'active' : '' }}" href="{{ route('shipping-lines.index') }}">@include('partials.icon', ['name' => 'lines']) Shipping Lines</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('customers.*') ? 'active' : '' }}" href="{{ route('customers.index') }}">@include('partials.icon', ['name' => 'customers']) Customers</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('investors.*') ? 'active' : '' }}" href="{{ route('investors.index') }}">@include('partials.icon', ['name' => 'investors']) Investors</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('staff.*') && !request()->routeIs('staff.portal') ? 'active' : '' }}" href="{{ route('staff.index') }}">@include('partials.icon', ['name' => 'staff']) Staff</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('staff.portal') ? 'active' : '' }}" href="{{ route('staff.portal') }}">@include('partials.icon', ['name' => 'wallet']) Staff Portal</a>

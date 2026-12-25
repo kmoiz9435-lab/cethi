@@ -254,6 +254,18 @@
                 </tfoot>
             </table>
 
+            @php
+                $actualJobCost = $order->totalCost()
+                    + (float) ($order->insurance ?? 0)
+                    + (float) ($order->duty ?? 0)
+                    + (float) $order->deposits->sum('investor_commission_amount');
+            @endphp
+            <div class="no-print" style="margin-top:12px;padding:12px 16px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+                <div><span style="color:#64748b;font-size:12px;">Customer Bill Total:</span> <b id="pnl-bill-total">{{ pkr((float) ($b['grand_total'] ?? 0)) }}</b></div>
+                <div><span style="color:#64748b;font-size:12px;">Actual Job Expenses (incl. Chai/Food/Investor Comm):</span> <b style="color:#dc2626;">{{ pkr($actualJobCost) }}</b></div>
+                <div><span style="color:#64748b;font-size:12px;">Net Profit / Loss:</span> <b id="pnl-net-profit" style="font-size:1.05rem;">{{ pkr((float) ($b['grand_total'] ?? 0) - $actualJobCost) }}</b></div>
+            </div>
+
             <div style="margin-top:12px;">
                 <label style="font-weight:700;font-size:0.82rem;">REMARKS:</label>
                 <input class="bill-input" name="bill[remarks]" value="{{ $b['remarks'] ?? 'DETENTION IS PENDING' }}">
@@ -275,6 +287,15 @@
                 let sum = 0;
                 document.querySelectorAll('.bill-calc').forEach(i => sum += parseFloat(i.value || 0));
                 totalEl.textContent = sum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                const actualCost = {{ (float) $actualJobCost }};
+                const pnlBill = document.getElementById('pnl-bill-total');
+                const pnlNet = document.getElementById('pnl-net-profit');
+                if (pnlBill) pnlBill.textContent = 'PKR ' + sum.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+                if (pnlNet) {
+                    const net = sum - actualCost;
+                    pnlNet.textContent = 'PKR ' + net.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+                    pnlNet.style.color = net >= 0 ? '#059669' : '#dc2626';
+                }
             }
             window.billRecalc = recalc;
 

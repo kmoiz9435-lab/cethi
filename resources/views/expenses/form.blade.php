@@ -312,4 +312,44 @@
             </div>
         </div>
     @endif
+
+    @php $recentExpenses = \App\Models\Expense::with('jobOrder')->orderByDesc('expense_date')->orderByDesc('id')->limit(10)->get(); @endphp
+    <div class="card" style="margin-top:16px;">
+        <div class="card-head">
+            <div class="card-title">@include('partials.icon', ['name' => 'expenses']) Recent Expenses</div>
+            <a href="{{ route('expenses.index') }}" class="btn btn-outline btn-sm">View All</a>
+        </div>
+        <div class="card-body p0">
+            <div class="table-wrap">
+                <table class="tbl">
+                    <thead>
+                    <tr>
+                        <th>Expense #</th>
+                        <th>Date</th>
+                        <th>Category</th>
+                        <th>Job Order</th>
+                        <th>Description</th>
+                        <th>Payment Method</th>
+                        <th class="text-end">Amount</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @forelse($recentExpenses as $re)
+                        <tr>
+                            <td class="strong">{{ $re->expense_no }}</td>
+                            <td class="nowrap">{{ fmt_date($re->expense_date) }}</td>
+                            <td><span class="badge badge-planned">{{ $re->category }}</span></td>
+                            <td>{{ $re->jobOrder->order_no ?? '-' }}</td>
+                            <td>{{ $re->description ?: '-' }}</td>
+                            <td>{{ $re->payment_method }}</td>
+                            <td class="text-end num strong">{{ pkr($re->amount) }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="7" class="empty-row">Abhi koi expense darj nahi hua.</td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 @endsection

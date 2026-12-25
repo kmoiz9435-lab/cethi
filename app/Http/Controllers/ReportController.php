@@ -16,7 +16,7 @@ class ReportController extends Controller
     public function index(Request $request)
     {
         $tab = $request->query('tab', 'deposits');
-        $allowed = ['activity', 'sheet', 'loading', 'gate_out', 'custom_expenses', 'deposits', 'customers', 'jobs', 'expenses', 'staff_payments', 'investors', 'clearance', 'insurance', 'transport', 'port'];
+        $allowed = ['activity', 'sheet', 'loading', 'gate_out', 'custom_expenses', 'deposits', 'shipping_lines', 'customers', 'jobs', 'expenses', 'staff_payments', 'investors', 'clearance', 'insurance', 'transport', 'port'];
         if (! in_array($tab, $allowed, true)) {
             $tab = 'deposits';
         }
@@ -196,6 +196,26 @@ class ReportController extends Controller
             })->sortByDesc('outstanding')->values();
             $open = $deposits->filter(fn ($d) => ! $d->isClosed())->values();
             $data = compact('byLine', 'open', 'deposits');
+        }
+
+        if ($tab === 'shipping_lines') {
+            $slQuery = SecurityDeposit::with(['shippingLine', 'jobOrder.customer'])
+                ->orderByDesc('deposit_date')->orderByDesc('id');
+            if ($request->filled('shipping_line_id')) {
+                $slQuery->where('shipping_line_id', $request->shipping_line_id);
+            }
+            if ($from) $slQuery->whereDate('deposit_date', '>=', $from);
+            if ($to) $slQuery->whereDate('deposit_date', '<=', $to);
+            if ($q !== '') {
+                $slQuery->where(function ($w) use ($q) {
+                    $w->where('deposit_no', 'like', "%{$q}%")
+                        ->orWhere('container_no', 'like', "%{$q}%")
+                        ->orWhereHas('shippingLine', fn ($s) => $s->where('name', 'like', "%{$q}%"))
+                        ->orWhereHas('jobOrder', fn ($j) => $j->where('order_no', 'like', "%{$q}%"));
+                });
+            }
+            $shippingLineDeposits = $slQuery->get();
+            $data = compact('shippingLineDeposits');
         }
 
         if ($tab === 'customers') {
@@ -512,6 +532,7 @@ class ReportController extends Controller
                 'gate_out' => 'Gate Out & Pending',
                 'custom_expenses' => 'Custom Expenses (A/O, P/A, D/C)',
                 'deposits' => 'Security Deposits',
+                'shipping_lines' => 'Shipping Lines',
                 'customers' => 'Customer Ledger',
                 'jobs' => 'Job Order Profit / Loss',
                 'expenses' => 'Expenses',
