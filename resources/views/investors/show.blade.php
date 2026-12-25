@@ -29,6 +29,48 @@
         <div class="stat"><div class="label">Payable Now</div><div class="value {{ $net > 0 ? 'v-red' : 'v-green' }}">{{ pkr($net) }}</div><div class="sub">{{ $net > 0 ? 'Investor ko wapis dena hai' : 'Hisab clear / advance hai' }}</div></div>
     </div>
 
+    @if(auth()->user()->canEdit())
+        <div class="card no-print" style="margin-bottom:16px">
+            <div class="card-head">
+                <div class="card-title">@include('partials.icon', ['name' => 'plus']) Add Investment / Transaction</div>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ route('investors.transactions.store', $investor) }}">
+                    @csrf
+                    <div class="form-grid cols-4" style="align-items:end;">
+                        <div class="field">
+                            <label for="inv_type">Type <span class="req">*</span></label>
+                            <select id="inv_type" name="type" required>
+                                <option value="investment" @selected(old('type') === 'investment')>Investment (+)</option>
+                                <option value="profit" @selected(old('type') === 'profit')>Profit Paid</option>
+                                <option value="withdrawal" @selected(old('type') === 'withdrawal')>Withdrawal (-)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="inv_amount">Amount (PKR) <span class="req">*</span></label>
+                            <input type="number" id="inv_amount" name="amount" min="0.01" step="0.01" required value="{{ old('amount') }}" placeholder="e.g. 500000">
+                        </div>
+                        <div class="field">
+                            <label for="inv_date">Date <span class="req">*</span></label>
+                            <input type="date" id="inv_date" name="txn_date" required value="{{ old('txn_date', now()->toDateString()) }}">
+                        </div>
+                        <div class="field">
+                            <label for="inv_method">Method (Optional)</label>
+                            <input type="text" id="inv_method" name="method" value="{{ old('method', 'Cash') }}" placeholder="Cash / Bank / Cheque">
+                        </div>
+                        <div class="field col-3">
+                            <label for="inv_notes">Notes (Optional)</label>
+                            <input type="text" id="inv_notes" name="notes" value="{{ old('notes') }}" placeholder="Tafseel...">
+                        </div>
+                        <div class="field">
+                            <button type="submit" class="btn btn-primary" style="width:100%;">Save Transaction</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+
     <div class="card" style="margin-bottom:16px">
         <div class="card-head">
             <div class="card-title">@include('partials.icon', ['name' => 'money']) Investor Ledger (Full Flow)</div>

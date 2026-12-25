@@ -443,14 +443,28 @@ class JobOrderController extends Controller
             }
 
             if ($paidBy === 'investor' && $invId) {
-                InvestorTransaction::create([
-                    'investor_id' => $invId,
-                    'type' => 'investment',
-                    'amount' => $depAmt,
-                    'txn_date' => $depDate,
-                    'notes' => "Security Deposit {$deposit->deposit_no} (Commission: {$pct}% / " . pkr($commAmt) . ')',
-                    'created_by' => auth()->id(),
-                ]);
+                $txnNote = "Security Deposit {$deposit->deposit_no} (Commission: {$pct}% / " . pkr($commAmt) . ')';
+                $existingTxn = InvestorTransaction::where('type', 'investment')
+                    ->where('notes', 'like', "Security Deposit {$deposit->deposit_no}%")
+                    ->first();
+
+                if ($existingTxn) {
+                    $existingTxn->update([
+                        'investor_id' => $invId,
+                        'amount' => $depAmt,
+                        'txn_date' => $depDate,
+                        'notes' => $txnNote,
+                    ]);
+                } else {
+                    InvestorTransaction::create([
+                        'investor_id' => $invId,
+                        'type' => 'investment',
+                        'amount' => $depAmt,
+                        'txn_date' => $depDate,
+                        'notes' => $txnNote,
+                        'created_by' => auth()->id(),
+                    ]);
+                }
             }
         }
     }
