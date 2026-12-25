@@ -111,17 +111,21 @@ class AccountController extends Controller
 
         $vouchers = Voucher::where(function ($w) use ($account, $key) {
             $w->where('account_id', $account->id)
-                ->orWhere(function ($q) use ($key) {
-                    $q->whereNull('account_id')->whereRaw('LOWER(TRIM(party)) = ?', [$key]);
-                });
+                ->orWhereRaw('LOWER(TRIM(party)) = ?', [$key]);
         })->with('account')->orderBy('voucher_date')->orderBy('id')->get();
         foreach ($vouchers as $voucher) {
-            $in = in_array($voucher->type, ['receipt', 'journal'], true) ? (float) $voucher->amount : 0.0;
-            $out = $voucher->type === 'payment' ? (float) $voucher->amount : 0.0;
+            $isPartyMatch = mb_strtolower(trim((string) $voucher->party)) === $key && (int) ($voucher->account_id ?? 0) !== (int) $account->id;
+            if ($isPartyMatch) {
+                $in = $voucher->type === 'payment' ? (float) $voucher->amount : 0.0;
+                $out = $voucher->type === 'receipt' ? (float) $voucher->amount : 0.0;
+            } else {
+                $in = in_array($voucher->type, ['receipt', 'journal'], true) ? (float) $voucher->amount : 0.0;
+                $out = $voucher->type === 'payment' ? (float) $voucher->amount : 0.0;
+            }
             $entries->push([
                 'date' => $voucher->voucher_date,
                 'doc' => $voucher->voucher_no,
-                'particulars' => Voucher::typeLabel($voucher->type) . ($voucher->account ? ' – ' . $voucher->account->title : '') . ($voucher->description ? ' – ' . $voucher->description : ''),
+                'particulars' => Voucher::typeLabel($voucher->type) . ($voucher->account ? ' – ' . $voucher->account->title : '') . ($voucher->party ? ' → ' . $voucher->party : '') . ($voucher->description ? ' – ' . $voucher->description : ''),
                 'in' => $in,
                 'out' => $out,
                 'url' => route('vouchers.print', $voucher),
@@ -178,6 +182,8 @@ class AccountController extends Controller
         $receipts = $this->sumBy(Voucher::where('type', 'receipt')->whereNull('account_id'), 'party');
         $payments = $this->sumBy(Voucher::where('type', 'payment')->whereNull('account_id'), 'party');
         $journals = $this->sumBy(Voucher::where('type', 'journal')->whereNull('account_id'), 'party');
+        $partyReceiptsFromOtherAcc = $this->sumBy(Voucher::where('type', 'receipt')->whereNotNull('account_id'), 'party');
+        $partyPaymentsFromOtherAcc = $this->sumBy(Voucher::where('type', 'payment')->whereNotNull('account_id'), 'party');
         $expenses = $this->sumBy(Expense::query(), 'category');
         $accReceipts = $this->sumByAccount('receipt');
         $accPayments = $this->sumByAccount('payment');
@@ -186,8 +192,11 @@ class AccountController extends Controller
         foreach ($accounts as $account) {
             $key = mb_strtolower(trim($account->title));
             $in = ($receipts[$key] ?? 0) + ($journals[$key] ?? 0)
-                + ($accReceipts[$account->id] ?? 0) + ($accJournals[$account->id] ?? 0);
-            $out = ($payments[$key] ?? 0) + ($expenses[$key] ?? 0) + ($accPayments[$account->id] ?? 0);
+                + ($accReceipts[$account->id] ?? 0) + ($accJournals[$account->id] ?? 0)
+                + ($partyPaymentsFromOtherAcc[$key] ?? 0);
+            $out = ($payments[$key] ?? 0) + ($expenses[$key] ?? 0)
+                + ($accPayments[$account->id] ?? 0)
+                + ($partyReceiptsFromOtherAcc[$key] ?? 0);
             $account->current_balance = $account->currentBalance((float) $in, (float) $out);
         }
     }

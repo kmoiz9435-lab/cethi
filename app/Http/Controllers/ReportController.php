@@ -296,8 +296,9 @@ class ReportController extends Controller
         }
 
         if ($tab === 'jobs') {
-            $jobQuery = JobOrder::with(['customer', 'transports', 'portEntries', 'expenses'])
+            $jobQuery = JobOrder::with(['customer', 'transports', 'portEntries', 'expenses', 'vouchers'])
                 ->orderByDesc('order_date')->orderByDesc('id');
+            if ($request->filled('customer_id')) $jobQuery->where('customer_id', $request->customer_id);
             if ($from) $jobQuery->whereDate('order_date', '>=', $from);
             if ($to) $jobQuery->whereDate('order_date', '<=', $to);
             if ($q !== '') {

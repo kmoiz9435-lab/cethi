@@ -66,9 +66,11 @@
                             $matchTr = $transporters->first(fn ($t) => strtolower($t['name']) === strtolower($voucher->party));
                             $matchSt = $staffMembers->first(fn ($s) => strtolower($s->name) === strtolower($voucher->party));
                             $matchSl = $shippingLines->first(fn ($s) => strtolower($s->name) === strtolower($voucher->party));
+                            $matchAcc = $accounts->first(fn ($a) => strtolower($a->title) === strtolower($voucher->party));
                             if ($matchTr) $selectedUnified = 'transport:' . $matchTr['name'];
                             elseif ($matchSt) $selectedUnified = 'staff:' . $matchSt->id;
                             elseif ($matchSl) $selectedUnified = 'shipline:' . $matchSl->name;
+                            elseif ($matchAcc) $selectedUnified = 'account:' . $matchAcc->title;
                         }
                     }
                 @endphp
@@ -141,12 +143,22 @@
                                     @endforeach
                                 </optgroup>
                             @endif
+                            @if($accounts->count())
+                                <optgroup label="Accounts / Personal (Drawings)">
+                                    @foreach($accounts as $acc)
+                                        <option value="account:{{ $acc->title }}" data-type="account" data-id="" data-name="{{ $acc->title }}" @selected($selectedUnified === 'account:' . $acc->title)>
+                                            {{ $acc->title }}@if($acc->category) ({{ $acc->category->name }})@endif
+                                        </option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
                         </select>
                     </div>
 
                     <div class="field">
-                        <label for="amount">Amount (PKR) <span class="req">*</span></label>
-                        <input type="number" id="amount" name="amount" min="0.01" step="0.01" required value="{{ old('amount', $voucher->amount) }}" placeholder="e.g. 25000">
+                        <label for="amount_display">Amount (PKR) <span class="req">*</span></label>
+                        <input type="text" id="amount_display" inputmode="decimal" autocomplete="off" required value="{{ old('amount', $voucher->amount) !== null && old('amount', $voucher->amount) !== '' ? number_format((float) old('amount', $voucher->amount), 2, '.', ',') : '' }}" placeholder="e.g. 25,000">
+                        <input type="hidden" id="amount" name="amount" value="{{ old('amount', $voucher->amount) }}">
                     </div>
 
                     <div class="field">
@@ -220,6 +232,47 @@
             unified.addEventListener('change', syncParty);
             syncType();
             syncParty();
+
+            // Live comma formatting + clear-on-click for Amount (PKR)
+            const amountDisplay = document.getElementById('amount_display');
+            const amountRaw = document.getElementById('amount');
+            function formatCommas(str) {
+                const cleaned = String(str).replace(/[^0-9.]/g, '');
+                if (!cleaned) return { display: '', raw: '' };
+                const parts = cleaned.split('.');
+                const intPart = parts[0].replace(/^0+(?=\d)/, '');
+                const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                const decPart = parts.length > 1 ? parts[1].slice(0, 2) : null;
+                return {
+                    display: decPart !== null ? formattedInt + '.' + decPart : formattedInt,
+                    raw: decPart !== null ? (intPart || '0') + '.' + decPart : intPart,
+                };
+            }
+            if (amountDisplay && amountRaw) {
+                amountDisplay.addEventListener('focus', function () {
+                    if (this.value !== '') {
+                        this.dataset.prevDisplay = this.value;
+                        this.dataset.prevRaw = amountRaw.value;
+                        this.value = '';
+                        amountRaw.value = '';
+                    }
+                });
+                amountDisplay.addEventListener('input', function () {
+                    const res = formatCommas(this.value);
+                    this.value = res.display;
+                    amountRaw.value = res.raw;
+                });
+                amountDisplay.addEventListener('blur', function () {
+                    if (this.value === '' && this.dataset.prevDisplay) {
+                        this.value = this.dataset.prevDisplay;
+                        amountRaw.value = this.dataset.prevRaw || '';
+                    }
+                });
+                amountDisplay.closest('form')?.addEventListener('submit', function () {
+                    const res = formatCommas(amountDisplay.value);
+                    amountRaw.value = res.raw;
+                });
+            }
         })();
     </script>
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>

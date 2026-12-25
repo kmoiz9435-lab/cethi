@@ -196,7 +196,10 @@
                         $transportCost = (float) $order->transportCost();
                         $expenseCost = (float) $order->expenseCost();
                         $depositTotal = (float) $order->deposits->sum('deposit_amount');
-                        $dutyAmt = (float) ($order->duty ?? 0);
+                        $depositRefunded = (float) $order->deposits->sum('refund_amount');
+                        $depositCommAmt = (float) $order->deposits->sum('investor_commission_amount');
+                        $firstDeposit = $order->deposits->first();
+                        $depositCommPct = (float) ($firstDeposit?->investor_commission_pct ?? 0);
                         $insCommAmt = (float) ($order->insurance_commission_amount ?? 0);
                         $paidVouchers = $order->vouchers->where('type', 'payment');
                         $totalPaidVouchers = (float) $paidVouchers->sum('amount');
@@ -204,6 +207,38 @@
                         $totalReceivedVouchers = (float) $receiptVouchers->sum('amount');
                         $trRemaining = max(0, $transportCost - $totalPaidVouchers);
                         $trStatus = $transportCost <= 0 ? 'none' : ($totalPaidVouchers >= $transportCost ? 'paid' : ($totalPaidVouchers > 0 ? 'partial' : 'pending'));
+
+                        $billData = $order->bill_data ?? [];
+                        $billReceipt = $billData['receipt'] ?? [];
+
+                        $portExpPaid = (float) $order->expenses->filter(function ($e) {
+                            return stripos($e->category ?? '', 'port') !== false;
+                        })->sum('amount');
+                        $portTotal = (float) ($billReceipt['port_charges'] ?? 0) ?: (float) $order->portEntries->sum('charges');
+                        if ($portExpPaid > $portTotal) {
+                            $portTotal = $portExpPaid;
+                        }
+                        $portRem = max(0, $portTotal - $portExpPaid);
+
+                        $doExpPaid = (float) $order->expenses->filter(function ($e) {
+                            $c = strtolower(($e->category ?? '') . ' ' . ($e->description ?? ''));
+                            return str_contains($c, 'd/o') || str_contains($c, 'do charge') || str_contains($c, 'shipping line');
+                        })->sum('amount');
+                        $doTotal = (float) ($billReceipt['shipping_do'] ?? 0) ?: (float) ($order->do_payment_amount ?? 0);
+                        if ($doExpPaid > $doTotal) {
+                            $doTotal = $doExpPaid;
+                        }
+                        $doRem = max(0, $doTotal - $doExpPaid);
+
+                        $trackerExpPaid = (float) $order->expenses->filter(function ($e) {
+                            $c = strtolower(($e->category ?? '') . ' ' . ($e->description ?? ''));
+                            return str_contains($c, 'trak') || str_contains($c, 'track');
+                        })->sum('amount');
+                        $trackerTotal = (float) ($billReceipt['trakker'] ?? 0);
+                        if ($trackerExpPaid > $trackerTotal) {
+                            $trackerTotal = $trackerExpPaid;
+                        }
+                        $trackerRem = max(0, $trackerTotal - $trackerExpPaid);
                     @endphp
                     <div class="table-wrap">
                         <table class="tbl" style="font-size:12.5px;">
@@ -242,11 +277,55 @@
                                 </td>
                             </tr>
                             <tr>
-                                <td><strong>Duty (Customs)</strong></td>
-                                <td class="text-end num">{{ pkr($dutyAmt) }}</td>
-                                <td class="text-end num muted">-</td>
-                                <td class="text-end num">{{ pkr($dutyAmt) }}</td>
-                                <td><span class="muted small">{{ $dutyAmt > 0 ? 'Recorded' : '-' }}</span></td>
+                                <td><strong>Port Charges</strong><div class="muted small">Staff / Expense se paid</div></td>
+                                <td class="text-end num">{{ pkr($portTotal) }}</td>
+                                <td class="text-end num v-green">{{ pkr($portExpPaid) }}</td>
+                                <td class="text-end num {{ $portRem > 0 ? 'v-red' : 'v-green' }}">{{ pkr($portRem) }}</td>
+                                <td>
+                                    @if($portTotal <= 0)
+                                        <span class="muted small">-</span>
+                                    @elseif($portRem <= 0)
+                                        <span class="badge badge-green">Paid</span>
+                                    @elseif($portExpPaid > 0)
+                                        <span class="badge badge-gold">Partial</span>
+                                    @else
+                                        <span class="badge badge-red">Pending</span>
+                                    @endif
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>D/O Charges</strong><div class="muted small">Status: {{ ucfirst($order->do_status ?? 'pending') }}</div></td>
+                                <td class="text-end num">{{ pkr($doTotal) }}</td>
+                                <td class="text-end num v-green">{{ pkr($doExpPaid) }}</td>
+                                <td class="text-end num {{ $doRem > 0 ? 'v-red' : 'v-green' }}">{{ pkr($doRem) }}</td>
+                                <td>
+                                    @if($doTotal <= 0)
+                                        <span class="muted small">-</span>
+                                    @elseif($doRem <= 0)
+                                        <span class="badge badge-green">Paid</span>
+                                    @elseif($doExpPaid > 0)
+                                        <span class="badge badge-gold">Partial</span>
+                                    @else
+                                        <span class="badge badge-red">Pending</span>
+                                    @endif
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>Tracker Payment</strong><div class="muted small">Trakker trip charges</div></td>
+                                <td class="text-end num">{{ pkr($trackerTotal) }}</td>
+                                <td class="text-end num v-green">{{ pkr($trackerExpPaid) }}</td>
+                                <td class="text-end num {{ $trackerRem > 0 ? 'v-red' : 'v-green' }}">{{ pkr($trackerRem) }}</td>
+                                <td>
+                                    @if($trackerTotal <= 0)
+                                        <span class="muted small">-</span>
+                                    @elseif($trackerRem <= 0)
+                                        <span class="badge badge-green">Paid</span>
+                                    @elseif($trackerExpPaid > 0)
+                                        <span class="badge badge-gold">Partial</span>
+                                    @else
+                                        <span class="badge badge-red">Pending</span>
+                                    @endif
+                                </td>
                             </tr>
                             <tr>
                                 <td><strong>Insurance Comm.</strong><div class="muted small">{{ $order->insurance_company ?: '-' }}</div></td>
@@ -256,11 +335,27 @@
                                 <td><span class="muted small">{{ $insCommAmt > 0 ? 'Payable' : '-' }}</span></td>
                             </tr>
                             <tr>
-                                <td><strong>Security Deposit</strong><div class="muted small">{{ $order->deposits->first()?->shippingLine?->name ?: '-' }}</div></td>
+                                <td>
+                                    <strong>Security Deposit</strong>
+                                    <div class="muted small">
+                                        {{ $firstDeposit?->shippingLine?->name ?: '-' }}
+                                        @if($depositCommAmt > 0)
+                                            &middot; <span style="color:#0f766e;font-weight:700;">Comm: {{ number_format($depositCommPct, 2) }}% ({{ pkr($depositCommAmt) }})</span>
+                                        @endif
+                                    </div>
+                                </td>
                                 <td class="text-end num">{{ pkr($depositTotal) }}</td>
-                                <td class="text-end num muted">-</td>
-                                <td class="text-end num">{{ pkr($depositTotal) }}</td>
-                                <td><span class="muted small">{{ $depositTotal > 0 ? 'Held' : '-' }}</span></td>
+                                <td class="text-end num v-green">{{ $depositRefunded > 0 ? pkr($depositRefunded) : '-' }}</td>
+                                <td class="text-end num">{{ pkr(max(0, $depositTotal - $depositRefunded)) }}</td>
+                                <td>
+                                    @if($depositTotal <= 0)
+                                        <span class="muted small">-</span>
+                                    @elseif($depositRefunded >= $depositTotal)
+                                        <span class="badge badge-green">Refunded</span>
+                                    @else
+                                        <span class="badge badge-blue">Held</span>
+                                    @endif
+                                </td>
                             </tr>
                             <tr>
                                 <td><strong>Expenses (Job)</strong><div class="muted small">{{ $order->expenses->count() }} entry(ies)</div></td>

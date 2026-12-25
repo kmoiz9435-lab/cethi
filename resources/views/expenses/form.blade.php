@@ -3,6 +3,21 @@
 @section('title', $expense->exists ? 'Edit Expense' : 'New Expense')
 
 @section('content')
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
+    <style>
+        .exp-table-wrap { overflow: visible !important; }
+        @media (max-width: 768px) { .exp-table-wrap { overflow-x: auto !important; } }
+        .select2-container { width: 100% !important; }
+        .select2-container--default .select2-selection--single {
+            height: 36px; border: 1px solid #d9e0ec; border-radius: 8px; display: flex; align-items: center; padding: 0 8px; background: #fff;
+        }
+        .select2-container--default .select2-selection--single .select2-selection__rendered { color: #0f172a; line-height: 34px; padding-left: 2px; font-size: 13px; }
+        .select2-container--default .select2-selection--single .select2-selection__arrow { height: 34px; right: 6px; }
+        .select2-dropdown { border-color: #cbd5e1; border-radius: 8px; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12); font-size: 13px; }
+        .select2-results__options { max-height: 220px !important; }
+        .exp-row input { border: 1px solid #d9e0ec; border-radius: 8px; height: 36px; font-size: 13px; box-sizing: border-box; }
+        .exp-row input:focus { outline: none; border-color: #0f766e; box-shadow: 0 0 0 2px rgba(15,118,110,0.12); }
+    </style>
     <div class="page-head">
         <div>
             <h2>{{ $expense->exists ? 'Edit Expense ' . $expense->expense_no : 'New Expense (Multi-Row Sheet)' }}</h2>
@@ -69,12 +84,6 @@
                         </div>
                     </div>
 
-                    <datalist id="expense-categories-list">
-                        @foreach($categories as $cat)
-                            <option value="{{ $cat }}">
-                        @endforeach
-                    </datalist>
-
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
                         <strong style="font-size:13px;color:#334155;">Expense Rows (Enter = New Row)</strong>
                         <div style="display:flex;gap:8px;">
@@ -86,7 +95,7 @@
                     @error('items') <div class="error-text" style="margin-bottom:8px;">{{ $message }}</div> @enderror
                     @error('amount') <div class="error-text" style="margin-bottom:8px;">{{ $message }}</div> @enderror
 
-                    <div class="table-wrap">
+                    <div class="table-wrap exp-table-wrap">
                         <table class="tbl" style="border:1px solid #e2e8f0;" id="expense-rows-table">
                             <thead>
                             <tr>
@@ -101,7 +110,12 @@
                             <tr class="exp-row">
                                 <td class="muted row-num">1</td>
                                 <td>
-                                    <input type="text" name="items[0][category]" list="expense-categories-list" class="exp-cat" placeholder="Type to search category..." autocomplete="off" required style="width:100%;padding:7px 9px;">
+                                    <select name="items[0][category]" class="exp-cat" required>
+                                        <option value="">-- Search &amp; Select Category --</option>
+                                        @foreach($categories as $cat)
+                                            <option value="{{ $cat }}">{{ $cat }}</option>
+                                        @endforeach
+                                    </select>
                                 </td>
                                 <td>
                                     <input type="text" name="items[0][description]" class="exp-desc" placeholder="e.g. Gate pass, A/O, labour..." style="width:100%;padding:7px 9px;">
@@ -132,6 +146,8 @@
             </div>
         </div>
 
+        <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
         <script>
             (function () {
                 const tbody = document.getElementById('expense-rows-body');
@@ -142,9 +158,26 @@
                 const statRem = document.getElementById('stat-remaining');
                 const footTotal = document.getElementById('sheet-foot-total');
                 const saveBtn = document.getElementById('save-sheet-btn');
+                const allCats = @json($categories);
                 let rowIdx = 1;
 
                 const fmt = (v) => 'PKR ' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+                function initCatSelect(el) {
+                    if (window.jQuery && $.fn.select2) {
+                        $(el).select2({ placeholder: '-- Search & Select Category --', allowClear: true, width: '100%' });
+                    }
+                }
+
+                function buildCatOptions() {
+                    return '<option value="">-- Search &amp; Select Category --</option>'
+                        + allCats.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('');
+                }
+
+                initCatSelect(tbody.querySelector('.exp-cat'));
+                if (window.jQuery && $.fn.select2) {
+                    $('#job_order_id').select2({ placeholder: '-- General / No Job --', allowClear: true, width: '100%' });
+                }
 
                 function renumber() {
                     tbody.querySelectorAll('.exp-row').forEach((tr, i) => {
@@ -181,15 +214,20 @@
                     tr.className = 'exp-row';
                     tr.innerHTML = `
                         <td class="muted row-num">${tbody.children.length + 1}</td>
-                        <td><input type="text" name="items[${rowIdx}][category]" list="expense-categories-list" class="exp-cat" placeholder="Type to search category..." autocomplete="off" style="width:100%;padding:7px 9px;"></td>
+                        <td><select name="items[${rowIdx}][category]" class="exp-cat">${buildCatOptions()}</select></td>
                         <td><input type="text" name="items[${rowIdx}][description]" class="exp-desc" placeholder="e.g. Gate pass, A/O, labour..." style="width:100%;padding:7px 9px;"></td>
                         <td><input type="number" name="items[${rowIdx}][amount]" class="exp-amt text-end" min="0.01" step="0.01" placeholder="0" style="width:100%;padding:7px 9px;"></td>
                         <td class="text-center"><button type="button" class="btn btn-danger btn-sm row-del" title="Remove">&times;</button></td>
                     `;
                     tbody.appendChild(tr);
+                    const newSel = tr.querySelector('.exp-cat');
+                    initCatSelect(newSel);
                     rowIdx++;
                     renumber();
-                    if (focus) tr.querySelector('.exp-cat')?.focus();
+                    if (focus) {
+                        if (window.jQuery && $.fn.select2) $(newSel).select2('open');
+                        else newSel?.focus();
+                    }
                 }
 
                 addBtn.addEventListener('click', () => addRow(true));
@@ -210,9 +248,7 @@
                     if (e.key === 'Enter' && e.target.matches('input')) {
                         e.preventDefault();
                         const row = e.target.closest('.exp-row');
-                        if (e.target.classList.contains('exp-cat')) {
-                            row.querySelector('.exp-desc')?.focus();
-                        } else if (e.target.classList.contains('exp-desc')) {
+                        if (e.target.classList.contains('exp-desc')) {
                             row.querySelector('.exp-amt')?.focus();
                         } else if (e.target.classList.contains('exp-amt')) {
                             addRow(true);
@@ -240,11 +276,14 @@
                             alert(data.message || 'Category add nahi ho saki.');
                             return;
                         }
-                        const dl = document.getElementById('expense-categories-list');
-                        const opt = document.createElement('option');
-                        opt.value = data.category.name;
-                        dl.appendChild(opt);
-                        alert('Category "' + data.category.name + '" add ho gayi!');
+                        const newCat = data.category.name;
+                        allCats.push(newCat);
+                        tbody.querySelectorAll('.exp-cat').forEach(sel => {
+                            const opt = new Option(newCat, newCat, false, false);
+                            sel.appendChild(opt);
+                            if (window.jQuery && $.fn.select2) $(sel).trigger('change.select2');
+                        });
+                        alert('Category "' + newCat + '" add ho gayi!');
                     } catch (e) {
                         alert('Category add karte waqt error aa gaya.');
                     }

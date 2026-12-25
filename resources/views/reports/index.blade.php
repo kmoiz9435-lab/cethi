@@ -888,10 +888,30 @@
     {{-- ============ JOB ORDERS PROFIT / LOSS ============ --}}
     @if($tab === 'jobs')
         @php
-            $rRev = 0; $rTrans = 0; $rPort = 0; $rExp = 0; $rProfit = 0;
+            $rRev = 0; $rRec = 0; $rTrans = 0; $rPort = 0; $rExp = 0; $rCost = 0; $rProfit = 0;
+            $jobRows = $orders->map(function ($o) use (&$rRev, &$rRec, &$rTrans, &$rPort, &$rExp, &$rCost, &$rProfit) {
+                $billGrand = (float) ($o->bill_data['grand_total'] ?? 0);
+                $billed = $billGrand > 0 ? $billGrand : (float) $o->total_amount;
+                $received = (float) $o->vouchers->where('type', 'receipt')->sum('amount');
+                $tCost = (float) $o->transports->where('status', '!=', 'cancelled')->sum(fn ($t) => (float) $t->fare_amount + (float) $t->diesel_amount + (float) $t->other_expense);
+                $pCost = (float) $o->portEntries->sum('charges');
+                $eCost = (float) $o->expenses->sum('amount');
+                $totalCost = $tCost + $pCost + $eCost;
+                $profit = $o->status === 'cancelled' ? 0 : ($billed - $totalCost);
+                if ($o->status !== 'cancelled') {
+                    $rRev += $billed; $rRec += $received; $rTrans += $tCost; $rPort += $pCost; $rExp += $eCost; $rCost += $totalCost; $rProfit += $profit;
+                }
+                return compact('o', 'billed', 'received', 'tCost', 'pCost', 'eCost', 'totalCost', 'profit');
+            });
         @endphp
+        <div class="stat-row">
+            <div class="stat"><div class="label">Total Party Billed</div><div class="value v-blue">{{ pkr($rRev) }}</div></div>
+            <div class="stat"><div class="label">Total Received</div><div class="value v-green">{{ pkr($rRec) }}</div></div>
+            <div class="stat"><div class="label">Total Our Expenses / Cost</div><div class="value v-red">{{ pkr($rCost) }}</div></div>
+            <div class="stat"><div class="label">Net Profit / Loss</div><div class="value {{ $rProfit < 0 ? 'v-red' : 'v-green' }}">{{ pkr($rProfit) }}</div></div>
+        </div>
         <div class="card">
-            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'job']) Job Order wise Profit / Loss</div></div>
+            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'job']) Job Order wise Bill, Expenses &amp; Profit / Loss</div></div>
             <div class="card-body p0">
                 <div class="table-wrap">
                     <table class="tbl">
@@ -899,35 +919,29 @@
                         <tr>
                             <th>Order No.</th>
                             <th>Customer</th>
-                            <th>Description</th>
-                            <th class="text-end">Revenue</th>
+                            <th class="text-end">Party Billed</th>
+                            <th class="text-end">Received</th>
                             <th class="text-end">Transport</th>
                             <th class="text-end">Port</th>
                             <th class="text-end">Expenses</th>
+                            <th class="text-end">Total Cost</th>
                             <th class="text-end">Profit / Loss</th>
                             <th>Status</th>
-                            <th class="no-print">Invoice</th>
+                            <th class="no-print">Action</th>
                         </tr>
                         </thead>
                         <tbody>
-                        @forelse($orders as $o)
-                            @php
-                                $tCost = $o->transports->where('status', '!=', 'cancelled')->sum(fn ($t) => (float) $t->fare_amount + (float) $t->diesel_amount + (float) $t->other_expense);
-                                $pCost = (float) $o->portEntries->sum('charges');
-                                $eCost = (float) $o->expenses->sum('amount');
-                                $profit = $o->status === 'cancelled' ? 0 : ((float) $o->total_amount - $tCost - $pCost - $eCost);
-                                if ($o->status !== 'cancelled') {
-                                    $rRev += (float) $o->total_amount; $rTrans += $tCost; $rPort += $pCost; $rExp += $eCost; $rProfit += $profit;
-                                }
-                            @endphp
+                        @forelse($jobRows as $row)
+                            @php extract($row); @endphp
                             <tr>
                                 <td><a class="link" href="{{ route('job-orders.show', $o) }}">{{ $o->order_no }}</a></td>
                                 <td>{{ $o->customer->name ?? '-' }}</td>
-                                <td>{{ \Illuminate\Support\Str::limit($o->description, 26) }}</td>
-                                <td class="text-end num">{{ pkr($o->total_amount) }}</td>
+                                <td class="text-end num strong">{{ pkr($billed) }}</td>
+                                <td class="text-end num v-green">{{ pkr($received) }}</td>
                                 <td class="text-end num">{{ pkr($tCost) }}</td>
                                 <td class="text-end num">{{ pkr($pCost) }}</td>
                                 <td class="text-end num">{{ pkr($eCost) }}</td>
+                                <td class="text-end num v-red">{{ pkr($totalCost) }}</td>
                                 <td class="text-end num strong {{ $profit < 0 ? 'v-red' : 'v-green' }}">{{ pkr($profit) }}</td>
                                 <td>
                                     @if($o->transports->first()?->status === 'gate_out')
@@ -938,24 +952,26 @@
                                 </td>
                                 <td class="no-print" style="display:flex;gap:6px;">
                                     <a class="btn btn-outline btn-sm" href="{{ route('job-orders.show', $o) }}">View</a>
-                                    <a class="btn btn-outline btn-sm" href="{{ route('job-orders.bill', $o) }}" target="_blank">Bill</a>
-                                    <a class="btn btn-outline btn-sm" href="{{ route('job-orders.print', $o) }}" target="_blank">@include('partials.icon', ['name' => 'print']) Invoice</a>
+                                    <a class="btn btn-outline btn-sm" href="{{ route('job-orders.bill', $o) }}">Bill</a>
+                                    <a class="btn btn-outline btn-sm" href="{{ route('job-orders.print', $o) }}">@include('partials.icon', ['name' => 'print']) Print</a>
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="9" class="empty-row">Koi job order nahi.</td></tr>
+                            <tr><td colspan="11" class="empty-row">Koi job order nahi.</td></tr>
                         @endforelse
                         </tbody>
-                        @if($orders->count())
+                        @if($jobRows->count())
                             <tfoot>
                             <tr>
-                                <td colspan="3">Total (excluding cancelled)</td>
+                                <td colspan="2">Total (excluding cancelled)</td>
                                 <td class="text-end num">{{ pkr($rRev) }}</td>
+                                <td class="text-end num v-green">{{ pkr($rRec) }}</td>
                                 <td class="text-end num">{{ pkr($rTrans) }}</td>
                                 <td class="text-end num">{{ pkr($rPort) }}</td>
                                 <td class="text-end num">{{ pkr($rExp) }}</td>
+                                <td class="text-end num v-red">{{ pkr($rCost) }}</td>
                                 <td class="text-end num {{ $rProfit < 0 ? 'v-red' : 'v-green' }}">{{ pkr($rProfit) }}</td>
-                                <td></td>
+                                <td colspan="2"></td>
                             </tr>
                             </tfoot>
                         @endif

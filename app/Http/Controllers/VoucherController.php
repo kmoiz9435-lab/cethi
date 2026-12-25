@@ -162,9 +162,11 @@ class VoucherController extends Controller
             }
         }
 
+        $this->syncInvestorTransaction($voucher);
+
         log_activity('voucher', "{$voucher->typeLabel($voucher->type)} {$voucher->voucher_no} of " . pkr($voucher->amount) . " ({$voucher->party}) created");
 
-        return redirect()->route('vouchers.index', ['type' => $voucher->type])
+        return redirect()->route('vouchers.print', $voucher)
             ->with('success', "{$voucher->typeLabel($voucher->type)} {$voucher->voucher_no} save ho gaya.");
     }
 
@@ -179,6 +181,7 @@ class VoucherController extends Controller
         $data = $this->validated($request);
         $data['payment_method'] = $data['payment_method'] ?: ($voucher->payment_method ?: 'Account');
         $voucher->update($data);
+        $this->syncInvestorTransaction($voucher);
         log_activity('voucher', "Voucher {$voucher->voucher_no} updated");
 
         return redirect()->route('vouchers.index', ['type' => $voucher->type])
@@ -207,7 +210,7 @@ class VoucherController extends Controller
                     $staffId = $st->id;
                     $request->merge(['staff_id' => $st->id, 'customer_id' => null, 'investor_id' => null, 'party' => $st->name]);
                 }
-            } elseif (($pType === 'transport' || $pType === 'shipline') && $pVal !== '') {
+            } elseif (($pType === 'transport' || $pType === 'shipline' || $pType === 'account') && $pVal !== '') {
                 $request->merge(['customer_id' => null, 'investor_id' => null, 'party' => $pVal]);
             }
         }
@@ -219,10 +222,47 @@ class VoucherController extends Controller
     {
         $no = $voucher->voucher_no;
         $type = $voucher->type;
+        \App\Models\InvestorTransaction::where('notes', 'like', "Voucher {$no}%")->delete();
         $voucher->delete();
         log_activity('voucher', "Voucher {$no} deleted");
 
         return redirect()->route('vouchers.index', ['type' => $type])->with('success', "Voucher {$no} delete ho gaya.");
+    }
+
+    private function syncInvestorTransaction(Voucher $voucher): void
+    {
+        $existing = \App\Models\InvestorTransaction::where('notes', 'like', "Voucher {$voucher->voucher_no}%")->first();
+
+        if (! $voucher->investor_id || ! in_array($voucher->type, ['payment', 'receipt'], true)) {
+            if ($existing) {
+                $existing->delete();
+            }
+            return;
+        }
+
+        $txnType = $voucher->type === 'payment' ? 'investment' : 'withdrawal';
+        $note = trim("Voucher {$voucher->voucher_no}" . ($voucher->description ? " — {$voucher->description}" : ''));
+
+        if ($existing) {
+            $existing->update([
+                'investor_id' => $voucher->investor_id,
+                'type' => $txnType,
+                'amount' => $voucher->amount,
+                'txn_date' => $voucher->voucher_date,
+                'method' => $voucher->payment_method,
+                'notes' => $note,
+            ]);
+        } else {
+            \App\Models\InvestorTransaction::create([
+                'investor_id' => $voucher->investor_id,
+                'type' => $txnType,
+                'amount' => $voucher->amount,
+                'txn_date' => $voucher->voucher_date,
+                'method' => $voucher->payment_method,
+                'notes' => $note,
+                'created_by' => auth()->id(),
+            ]);
+        }
     }
 
     public function print(Voucher $voucher)
