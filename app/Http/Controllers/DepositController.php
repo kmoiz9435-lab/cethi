@@ -183,6 +183,7 @@ class DepositController extends Controller
             'refund_date' => ['nullable', 'date'],
             'refund_amount' => ['required', 'numeric', 'min:0', 'max:' . (float) $deposit->deposit_amount],
             'refund_collected_by' => ['nullable', 'in:office,self_investor'],
+            'account_id' => ['nullable', 'exists:accounts,id'],
             'deduction_reason' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -213,14 +214,60 @@ class DepositController extends Controller
         }
 
         if ($deposit->refund_collected_by === 'office' && $deposit->paid_by === 'investor' && $deposit->investor_id && $deposit->refund_amount > 0) {
-            InvestorTransaction::create([
+            $invNote = "Deposit Refund Collected by Office ({$deposit->deposit_no})";
+            $existingInvTxn = InvestorTransaction::where('type', 'withdrawal')
+                ->where('notes', $invNote)
+                ->first();
+            if ($existingInvTxn) {
+                $existingInvTxn->update([
+                    'investor_id' => $deposit->investor_id,
+                    'amount' => $deposit->refund_amount,
+                    'txn_date' => $deposit->refund_date ?? $data['empty_return_date'],
+                ]);
+            } else {
+                InvestorTransaction::create([
+                    'investor_id' => $deposit->investor_id,
+                    'type' => 'withdrawal',
+                    'amount' => $deposit->refund_amount,
+                    'txn_date' => $deposit->refund_date ?? $data['empty_return_date'],
+                    'notes' => $invNote,
+                    'created_by' => auth()->id(),
+                ]);
+            }
+        }
+
+        // If an account is selected and refund is collected by office, add the returned amount back to that Account via Receipt Voucher
+        if ($deposit->refund_collected_by === 'office' && $deposit->refund_amount > 0 && ! empty($data['account_id'])) {
+            $partyName = $deposit->shippingLine?->name ?: ($deposit->investor?->name ?: 'Deposit Refund');
+            $refundDate = $deposit->refund_date ?? $data['empty_return_date'];
+            $existingVoucher = \App\Models\Voucher::where('type', 'receipt')
+                ->where('reference', $deposit->deposit_no)
+                ->first();
+
+            $vPayload = [
+                'voucher_date' => $refundDate,
+                'party' => $partyName,
+                'account_id' => $data['account_id'],
+                'job_order_id' => $deposit->job_order_id,
                 'investor_id' => $deposit->investor_id,
-                'type' => 'withdrawal',
                 'amount' => $deposit->refund_amount,
-                'txn_date' => $deposit->refund_date ?? $data['empty_return_date'],
-                'notes' => "Deposit Refund Collected by Office ({$deposit->deposit_no})",
-                'created_by' => auth()->id(),
-            ]);
+                'payment_method' => 'Account',
+                'reference' => $deposit->deposit_no,
+                'description' => "Refund / Return received for {$deposit->deposit_no}",
+            ];
+
+            if ($existingVoucher) {
+                $existingVoucher->update($vPayload);
+            } else {
+                $lastNo = \App\Models\Voucher::where('type', 'receipt')->pluck('voucher_no')
+                    ->map(fn ($no) => (int) preg_replace('/\D+/', '', (string) $no))->max() ?? 0;
+                $vNo = 'RV-' . str_pad((string) ($lastNo + 1), 4, '0', STR_PAD_LEFT);
+                \App\Models\Voucher::create($vPayload + [
+                    'voucher_no' => $vNo,
+                    'type' => 'receipt',
+                    'created_by' => auth()->id(),
+                ]);
+            }
         }
 
         $diff = (float) $deposit->deposit_amount - (float) $deposit->refund_amount;
@@ -286,14 +333,60 @@ class DepositController extends Controller
         }
 
         if ($deposit->refund_collected_by === 'office' && $deposit->paid_by === 'investor' && $deposit->investor_id && $deposit->refund_amount > 0) {
-            InvestorTransaction::create([
+            $invNote = "Deposit Refund Collected by Office ({$deposit->deposit_no})";
+            $existingInvTxn = InvestorTransaction::where('type', 'withdrawal')
+                ->where('notes', $invNote)
+                ->first();
+            if ($existingInvTxn) {
+                $existingInvTxn->update([
+                    'investor_id' => $deposit->investor_id,
+                    'amount' => $deposit->refund_amount,
+                    'txn_date' => $deposit->refund_date ?? $data['empty_return_date'],
+                ]);
+            } else {
+                InvestorTransaction::create([
+                    'investor_id' => $deposit->investor_id,
+                    'type' => 'withdrawal',
+                    'amount' => $deposit->refund_amount,
+                    'txn_date' => $deposit->refund_date ?? $data['empty_return_date'],
+                    'notes' => $invNote,
+                    'created_by' => auth()->id(),
+                ]);
+            }
+        }
+
+        // If an account is selected and refund is collected by office, add the returned amount back to that Account via Receipt Voucher
+        if ($deposit->refund_collected_by === 'office' && $deposit->refund_amount > 0 && ! empty($data['account_id'])) {
+            $partyName = $deposit->shippingLine?->name ?: ($deposit->investor?->name ?: 'Deposit Refund');
+            $refundDate = $deposit->refund_date ?? $data['empty_return_date'];
+            $existingVoucher = \App\Models\Voucher::where('type', 'receipt')
+                ->where('reference', $deposit->deposit_no)
+                ->first();
+
+            $vPayload = [
+                'voucher_date' => $refundDate,
+                'party' => $partyName,
+                'account_id' => $data['account_id'],
+                'job_order_id' => $deposit->job_order_id,
                 'investor_id' => $deposit->investor_id,
-                'type' => 'withdrawal',
                 'amount' => $deposit->refund_amount,
-                'txn_date' => $deposit->refund_date ?? $data['empty_return_date'],
-                'notes' => "Deposit Refund Collected by Office ({$deposit->deposit_no})",
-                'created_by' => auth()->id(),
-            ]);
+                'payment_method' => 'Account',
+                'reference' => $deposit->deposit_no,
+                'description' => "Refund / Return received for {$deposit->deposit_no}",
+            ];
+
+            if ($existingVoucher) {
+                $existingVoucher->update($vPayload);
+            } else {
+                $lastNo = \App\Models\Voucher::where('type', 'receipt')->pluck('voucher_no')
+                    ->map(fn ($no) => (int) preg_replace('/\D+/', '', (string) $no))->max() ?? 0;
+                $vNo = 'RV-' . str_pad((string) ($lastNo + 1), 4, '0', STR_PAD_LEFT);
+                \App\Models\Voucher::create($vPayload + [
+                    'voucher_no' => $vNo,
+                    'type' => 'receipt',
+                    'created_by' => auth()->id(),
+                ]);
+            }
         }
     }
 }

@@ -226,6 +226,15 @@
                                     <option value="self_investor" @selected(old('refund_collected_by', $deposit->refund_collected_by) === 'self_investor')>Self Investor (No Ledger Entry)</option>
                                 </select>
                             </div>
+                            <div class="field">
+                                <label for="refund_account_id">Add Back To Account (Return / Refund)</label>
+                                <select id="refund_account_id" name="account_id">
+                                    <option value="">-- Select Account (Optional) --</option>
+                                    @foreach(\App\Models\Account::where('is_active', true)->orderBy('code')->get() as $acc)
+                                        <option value="{{ $acc->id }}">{{ $acc->code }} – {{ $acc->title }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                             <div class="field col-2">
                                 <label for="deduction_reason">Deduction Reason (agar kuch kata)</label>
                                 <input type="text" id="deduction_reason" name="deduction_reason" value="{{ old('deduction_reason', $deposit->deduction_reason) }}" placeholder="e.g. Cleaning charges, damage, detention...">
