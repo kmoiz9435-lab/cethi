@@ -33,7 +33,7 @@ class VoucherController extends Controller
     public function createJournal()
     {
         return view('accounting.journals.create', [
-            'accounts' => Account::orderBy('name')->get(),
+            'accounts' => Account::orderBy('title')->get(),
             'customers' => Customer::orderBy('name')->get(),
             'investors' => Investor::orderBy('name')->get(),
             'staff' => \App\Models\Staff::orderBy('name')->get(),

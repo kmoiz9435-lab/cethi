@@ -336,12 +336,29 @@ class JobOrderController extends Controller
                     $order->update(['container_no' => $containers]);
                 }
             }
-            $existingTransports = $order->transports()->get();
+            $existingTransports = $order->transports()->orderBy('id')->get();
             foreach ($tvRows as $i => $row) {
+                $vehicleId = $existingTransports[$i]->vehicle_id ?? null;
+                $vNoRaw = trim((string) ($row['vehicle_no'] ?? ''));
+                if ($vNoRaw !== '') {
+                    $vNo = strtoupper($vNoRaw);
+                    $vehicle = Vehicle::firstOrCreate(
+                        ['vehicle_no' => $vNo],
+                        ['type' => 'Truck', 'ownership' => 'rented', 'is_active' => true]
+                    );
+                    $vehicleId = $vehicle->id;
+                }
+                $rowContainer = trim((string) ($row['container_no'] ?? ''));
+                $baseNote = trim((string) ($request->input('transport_notes') ?? ''));
+                $rowNote = $rowContainer !== ''
+                    ? trim('Container: ' . $rowContainer . ($baseNote !== '' ? ' | ' . $baseNote : ''))
+                    : ($baseNote !== '' ? $baseNote : null);
+
                 $transportData = [
                     'transport_name' => $request->input('transport_name'),
                     'transport_phone' => $request->input('transport_phone'),
                     'transport_address' => $request->input('transport_address'),
+                    'vehicle_id' => $vehicleId,
                     'driver_name' => !empty($row['driver_name']) ? $row['driver_name'] : 'TBD',
                     'driver_phone' => $row['driver_phone'] ?? null,
                     'from_location' => $request->input('transport_from') ?: 'Port',
@@ -351,7 +368,7 @@ class JobOrderController extends Controller
                     'diesel_amount' => $i === 0 ? (float) ($request->input('transport_diesel') ?: 0) : 0,
                     'other_expense' => $i === 0 ? (float) ($request->input('transport_other') ?: 0) : 0,
                     'status' => $request->input('transport_gate_out_status', 'pending'),
-                    'notes' => $request->input('transport_notes'),
+                    'notes' => $rowNote,
                 ];
                 if (isset($existingTransports[$i])) {
                     $existingTransports[$i]->update($transportData);

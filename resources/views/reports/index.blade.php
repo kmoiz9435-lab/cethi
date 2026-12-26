@@ -51,7 +51,7 @@
                             <option value="{{ $sl->id }}" @selected(request('shipping_line_id') == $sl->id)>{{ $sl->name }}</option>
                         @endforeach
                     </select>
-                @elseif(in_array($tab, ['activity', 'sheet', 'loading', 'gate_out', 'custom_expenses', 'customers', 'jobs', 'clearance'], true))
+                @elseif(in_array($tab, ['activity', 'sheet', 'loading', 'gate_out', 'custom_expenses', 'customers', 'jobs', 'clearance', 'port'], true))
                     @php $filterCustomers = $customers ?? \App\Models\Customer::orderBy('name')->get(['id', 'name']); @endphp
                     <select name="customer_id" style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;height:38px;min-width:170px;">
                         <option value="">All Customers</option>
@@ -155,32 +155,50 @@
                         </tr>
                         </thead>
                         <tbody>
+                        @php $loadingRowCount = 0; @endphp
                         @forelse($loadingOrders as $lo)
                             @php
-                                $tr = $lo->transports->first();
+                                $cList = array_values(array_filter(array_map('trim', explode(',', (string) $lo->container_no))));
+                                $portContainers = $lo->portEntries->pluck('container_no')->map(fn ($c) => trim((string) $c))->filter()->values()->all();
+                                $allContainers = !empty($cList) ? $cList : $portContainers;
+                                $trList = $lo->transports->values();
+                                $subCount = max(1, count($allContainers), $trList->count());
                                 $detentionDate = ($lo->vessel_eta && $lo->free_days)
                                     ? \Carbon\Carbon::parse($lo->vessel_eta)->addDays((int) $lo->free_days)->format('Y-m-d')
                                     : '-';
                             @endphp
-                            <tr>
-                                <td><strong>{{ $lo->order_no }}</strong></td>
-                                <td>{{ $lo->customer->name ?? '-' }}</td>
-                                <td><strong>{{ $lo->container_no ?: '-' }}</strong></td>
-                                <td>{{ strtoupper($lo->marka ?: ($lo->customer->name ?? '-')) }}</td>
-                                <td>
-                                    {{ $tr?->vehicle?->vehicle_no ?: '-' }}
-                                    @if($tr && $tr->driver_phone)<br><span style="color:#64748b;font-size:11px;">{{ $tr->driver_phone }}</span>@endif
-                                </td>
-                                <td>{{ $tr?->trip_date ?: ($lo->delivery_date ?: '-') }}</td>
-                                <td>{{ $lo->vessel_eta ?: '-' }}</td>
-                                <td>{{ $lo->free_days ? $lo->free_days . ' DAYS' : '-' }}</td>
-                                <td>{{ $detentionDate }}</td>
-                                <td>{{ $lo->gd_weight ?: '-' }}</td>
-                                <td>{{ strtoupper($lo->commodity ?: ($lo->description ?: '-')) }}</td>
-                                <td>{{ $lo->qty ? ($lo->qty . 'X' . ($lo->size ?: '40')) : '-' }} {{ $lo->no_of_packages ? 'STC ' . $lo->no_of_packages . ' PKGS' : '' }}</td>
-                                <td>{{ strtoupper($tr->transport_name ?? '-') }}</td>
-                                <td>{{ strtoupper($lo->border_agent ?: '-') }}</td>
-                            </tr>
+                            @for($idx = 0; $idx < $subCount; $idx++)
+                                @php
+                                    $loadingRowCount++;
+                                    $tr = $trList->get($idx);
+                                    $rowContainer = $allContainers[$idx] ?? '';
+                                    if ($rowContainer === '' && $tr && preg_match('/Container:\s*([^|]+)/i', (string) $tr->notes, $cm)) {
+                                        $rowContainer = trim($cm[1]);
+                                    }
+                                    $vehNo = $tr?->vehicle?->vehicle_no ?: '-';
+                                    $drvName = ($tr && $tr->driver_name && $tr->driver_name !== 'TBD') ? $tr->driver_name : '';
+                                @endphp
+                                <tr>
+                                    <td><a class="link" href="{{ route('job-orders.show', $lo) }}"><strong>{{ $lo->order_no }}</strong></a></td>
+                                    <td>{{ $lo->customer->name ?? '-' }}</td>
+                                    <td><strong>{{ $rowContainer ?: '-' }}</strong></td>
+                                    <td>{{ strtoupper($lo->marka ?: ($lo->customer->name ?? '-')) }}</td>
+                                    <td>
+                                        <strong>{{ $vehNo }}</strong>
+                                        @if($drvName)<br><span style="color:#334155;font-size:11px;">{{ $drvName }}</span>@endif
+                                        @if($tr && $tr->driver_phone)<br><span style="color:#64748b;font-size:11px;">{{ $tr->driver_phone }}</span>@endif
+                                    </td>
+                                    <td class="nowrap">{{ $tr?->trip_date ? fmt_date($tr->trip_date) : ($lo->delivery_date ? fmt_date($lo->delivery_date) : '-') }}</td>
+                                    <td class="nowrap">{{ $lo->vessel_eta ? fmt_date($lo->vessel_eta) : '-' }}</td>
+                                    <td>{{ $lo->free_days ? $lo->free_days . ' DAYS' : '-' }}</td>
+                                    <td class="nowrap">{{ $detentionDate }}</td>
+                                    <td>{{ $lo->gd_weight ?: '-' }}</td>
+                                    <td>{{ strtoupper($lo->commodity ?: ($lo->description ?: '-')) }}</td>
+                                    <td>{{ '1X' . ($lo->size ?: '40') }} {{ $subCount === 1 && $lo->no_of_packages ? 'STC ' . $lo->no_of_packages . ' PKGS' : '' }}</td>
+                                    <td>{{ strtoupper($tr?->transport_name ?: ($lo->transports->first()?->transport_name ?? '-')) }}</td>
+                                    <td>{{ strtoupper($lo->border_agent ?: '-') }}</td>
+                                </tr>
+                            @endfor
                         @empty
                             <tr><td colspan="14" class="empty-row">Koi loading record nahi mila.</td></tr>
                         @endforelse
@@ -1343,6 +1361,56 @@
                 </div>
             </div>
         </div>
+            <div class="card" style="margin-top:16px">
+                <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'money']) All Investor Transactions Ledger</div></div>
+                <div class="card-body p0">
+                    <div class="table-wrap">
+                        <table class="tbl">
+                            <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Doc No.</th>
+                                <th>Investor</th>
+                                <th>Type</th>
+                                <th>Method</th>
+                                <th>Notes / Reference</th>
+                                <th class="text-end">Investment (+)</th>
+                                <th class="text-end">Profit Paid</th>
+                                <th class="text-end">Withdrawn (-)</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            @php $itList = $investorTransactions ?? collect(); @endphp
+                            @forelse($itList as $it)
+                                <tr>
+                                    <td class="nowrap">{{ fmt_date($it->txn_date) }}</td>
+                                    <td class="strong">TXN-{{ $it->id }}</td>
+                                    <td><a class="link" href="{{ route('investors.show', $it->investor_id) }}">{{ $it->investor->name ?? '-' }}</a></td>
+                                    <td><span class="badge {{ $it->type === 'investment' ? 'badge-green' : ($it->type === 'profit' ? 'badge-gold' : 'badge-red') }}">{{ ucfirst($it->type) }}</span></td>
+                                    <td>{{ $it->method ?: '-' }}</td>
+                                    <td>{{ $it->notes ?: '-' }}</td>
+                                    <td class="text-end num v-green">{{ $it->type === 'investment' ? pkr($it->amount) : '-' }}</td>
+                                    <td class="text-end num v-gold">{{ $it->type === 'profit' ? pkr($it->amount) : '-' }}</td>
+                                    <td class="text-end num v-red">{{ $it->type === 'withdrawal' ? pkr($it->amount) : '-' }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="9" class="empty-row">Koi investor transaction nahi mili.</td></tr>
+                            @endforelse
+                            </tbody>
+                            @if($itList->count())
+                                <tfoot>
+                                <tr>
+                                    <td colspan="6" class="text-end strong">Totals</td>
+                                    <td class="text-end num v-green">{{ pkr($itList->where('type', 'investment')->sum('amount')) }}</td>
+                                    <td class="text-end num v-gold">{{ pkr($itList->where('type', 'profit')->sum('amount')) }}</td>
+                                    <td class="text-end num v-red">{{ pkr($itList->where('type', 'withdrawal')->sum('amount')) }}</td>
+                                </tr>
+                                </tfoot>
+                            @endif
+                        </table>
+                    </div>
+                </div>
+            </div>
     @endif
 
     {{-- ============ DO & CLEARANCE ============ --}}
@@ -1551,6 +1619,10 @@
 
     {{-- ============ PORT CHARGES ============ --}}
     @if($tab === 'port')
+        <div class="stat-row">
+            <div class="stat"><div class="label">Total Port Entries</div><div class="value">{{ $portRows->count() }}</div></div>
+            <div class="stat"><div class="label">Total Port Charges</div><div class="value v-blue">{{ pkr($portRows->sum('charges')) }}</div></div>
+        </div>
         <div class="card">
             <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'port']) Port Charges Report</div></div>
             <div class="card-body p0">
