@@ -38,6 +38,7 @@ class VoucherController extends Controller
             'investors' => Investor::orderBy('name')->get(),
             'staff' => \App\Models\Staff::orderBy('name')->get(),
             'shippingLines' => \App\Models\ShippingLine::orderBy('name')->get(),
+            'insuranceCompanies' => \App\Models\InsuranceCompany::orderBy('name')->get(),
         ]);
     }
 
@@ -345,6 +346,7 @@ class VoucherController extends Controller
             'staffMembers' => $staffMembers,
             'transporters' => $transporters,
             'shippingLines' => \App\Models\ShippingLine::orderBy('name')->get(),
+            'insuranceCompanies' => \App\Models\InsuranceCompany::orderBy('name')->get(),
             'methods' => ['Cash', 'Bank Transfer', 'Cheque', 'Online'],
             'types' => Voucher::types(),
         ];

@@ -53,6 +53,10 @@
                             <input type="radio" name="type" value="journal" @checked(old('type', $voucher->type) === 'journal')>
                             <span>Journal <small>(adjustment)</small></span>
                         </label>
+                        <label class="dir-option">
+                            <input type="radio" name="type" value="journal" @checked(false) onclick="document.getElementById('accountLabel').textContent='From (Cash / Bank / Source)';">
+                            <span>Transfer <small>(Party to Party / Cash ↔ Bank)</small></span>
+                        </label>
                     </div>
                 </div>
 
@@ -66,10 +70,12 @@
                             $matchTr = $transporters->first(fn ($t) => strtolower($t['name']) === strtolower($voucher->party));
                             $matchSt = $staffMembers->first(fn ($s) => strtolower($s->name) === strtolower($voucher->party));
                             $matchSl = $shippingLines->first(fn ($s) => strtolower($s->name) === strtolower($voucher->party));
+                            $matchIns = isset($insuranceCompanies) ? $insuranceCompanies->first(fn ($i) => strtolower($i->name) === strtolower($voucher->party)) : null;
                             $matchAcc = $accounts->first(fn ($a) => strtolower($a->title) === strtolower($voucher->party));
                             if ($matchTr) $selectedUnified = 'transport:' . $matchTr['name'];
                             elseif ($matchSt) $selectedUnified = 'staff:' . $matchSt->id;
                             elseif ($matchSl) $selectedUnified = 'shipline:' . $matchSl->name;
+                            elseif ($matchIns) $selectedUnified = 'insurance:' . $matchIns->name;
                             elseif ($matchAcc) $selectedUnified = 'account:' . $matchAcc->title;
                         }
                     }
@@ -139,6 +145,15 @@
                                     @foreach($shippingLines as $sl)
                                         <option value="shipline:{{ $sl->name }}" data-type="shipline" data-id="" data-name="{{ $sl->name }}" @selected($selectedUnified === 'shipline:' . $sl->name)>
                                             {{ $sl->name }}
+                                        </option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
+                            @if(isset($insuranceCompanies) && $insuranceCompanies->count())
+                                <optgroup label="Insurance Companies">
+                                    @foreach($insuranceCompanies as $ic)
+                                        <option value="insurance:{{ $ic->name }}" data-type="insurance" data-id="" data-name="{{ $ic->name }}" @selected($selectedUnified === 'insurance:' . $ic->name)>
+                                            {{ $ic->name }}
                                         </option>
                                     @endforeach
                                 </optgroup>
