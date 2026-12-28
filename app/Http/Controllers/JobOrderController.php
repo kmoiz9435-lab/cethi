@@ -37,14 +37,29 @@ class JobOrderController extends Controller
 
     private function filteredQuery(Request $request)
     {
-        $query = JobOrder::with('customer');
+        $query = JobOrder::with(['customer', 'deposits', 'transports.vehicle', 'portEntries']);
 
         if ($request->filled('q')) {
             $q = trim($request->q);
             $query->where(function ($w) use ($q) {
                 $w->where('order_no', 'like', "%{$q}%")
+                    ->orWhere('bl_no', 'like', "%{$q}%")
+                    ->orWhere('container_no', 'like', "%{$q}%")
+                    ->orWhere('vessel_name', 'like', "%{$q}%")
                     ->orWhere('description', 'like', "%{$q}%")
-                    ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$q}%")->orWhere('company', 'like', "%{$q}%"));
+                    ->orWhere('commodity', 'like', "%{$q}%")
+                    ->orWhere('marka', 'like', "%{$q}%")
+                    ->orWhere('border_agent', 'like', "%{$q}%")
+                    ->orWhere('gd_no', 'like', "%{$q}%")
+                    ->orWhere('no_of_packages', 'like', "%{$q}%")
+                    ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$q}%")->orWhere('company', 'like', "%{$q}%"))
+                    ->orWhereHas('deposits', fn ($d) => $d->where('container_no', 'like', "%{$q}%"))
+                    ->orWhereHas('portEntries', fn ($p) => $p->where('container_no', 'like', "%{$q}%"))
+                    ->orWhereHas('transports', fn ($t) => $t->where('driver_name', 'like', "%{$q}%")
+                        ->orWhere('driver_phone', 'like', "%{$q}%")
+                        ->orWhere('transport_name', 'like', "%{$q}%")
+                        ->orWhere('notes', 'like', "%{$q}%")
+                        ->orWhereHas('vehicle', fn ($v) => $v->where('vehicle_no', 'like', "%{$q}%")));
             });
         }
         if ($request->filled('status')) {
@@ -199,6 +214,26 @@ class JobOrderController extends Controller
         }
         $data['insurance'] = $data['insurance'] ?? 0;
         $data['duty'] = $data['duty'] ?? 0;
+        // Never accidentally wipe existing container_no when updating RO/status/other stages
+        $incomingContainer = trim((string) ($data['container_no'] ?? ''));
+        if ($incomingContainer === '' || strtoupper($incomingContainer) === 'N/A') {
+            $shipContainer = trim((string) $request->input('shipline_container_no', ''));
+            $tvContainers = collect($request->input('transport_vehicles', []))
+                ->pluck('container_no')
+                ->map(fn ($c) => trim((string) $c))
+                ->filter(fn ($c) => $c !== '' && strtoupper($c) !== 'N/A')
+                ->values()
+                ->implode(', ');
+
+            if ($shipContainer !== '' && strtoupper($shipContainer) !== 'N/A') {
+                $data['container_no'] = $shipContainer;
+            } elseif ($tvContainers !== '') {
+                $data['container_no'] = $tvContainers;
+            } elseif (! empty($jobOrder->container_no) && strtoupper(trim((string) $jobOrder->container_no)) !== 'N/A') {
+                unset($data['container_no']);
+            }
+        }
+
         $jobOrder->update($data);
         $this->saveStages($request, $jobOrder);
         log_activity('job_order', "Job Order {$jobOrder->order_no} updated");
@@ -440,10 +475,15 @@ class JobOrderController extends Controller
             $depDate = $request->input('shipline_deposit_date') ?: $order->order_date;
 
             $existing = $order->deposits()->first();
+            $shipContainerRaw = trim((string) $request->input('shipline_container_no', ''));
+            $depositContainer = ($shipContainerRaw !== '' && strtoupper($shipContainerRaw) !== 'N/A')
+                ? $shipContainerRaw
+                : (($order->container_no && strtoupper(trim((string) $order->container_no)) !== 'N/A') ? $order->container_no : 'N/A');
+
             $depositPayload = [
                 'shipping_line_id' => $request->input('shipline_shipping_line_id') ?: null,
                 'job_order_id' => $order->id,
-                'container_no' => $request->input('shipline_container_no') ?: 'N/A',
+                'container_no' => $depositContainer,
                 'container_size' => $order->size,
                 'deposit_amount' => $depAmt,
                 'deposit_date' => $depDate,
