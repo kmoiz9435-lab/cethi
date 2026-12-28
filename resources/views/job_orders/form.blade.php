@@ -103,7 +103,17 @@
                         <input type="hidden" id="container_no" name="container_no" value="{{ old('container_no', $order->container_no) }}">
                         <div id="jo-containers-list" style="display:flex;flex-direction:column;gap:5px;">
                             @php
-                                $joContainers = array_values(array_filter(array_map('trim', explode(',', (string) old('container_no', $order->container_no)))));
+                                $rawJoC = (string) old('container_no', $order->container_no);
+                                $joContainers = array_values(array_filter(array_map('trim', explode(',', $rawJoC)), fn ($v) => $v !== '' && strtoupper($v) !== 'N/A'));
+                                if (empty($joContainers) && $order->exists) {
+                                    $joContainers = $order->deposits->pluck('container_no')
+                                        ->merge($order->portEntries->pluck('container_no'))
+                                        ->flatMap(fn ($v) => array_map('trim', explode(',', (string) $v)))
+                                        ->filter(fn ($v) => $v !== '' && strtoupper($v) !== 'N/A')
+                                        ->unique()
+                                        ->values()
+                                        ->all();
+                                }
                                 if (empty($joContainers)) $joContainers = [''];
                             @endphp
                             @foreach($joContainers as $jc)
@@ -155,11 +165,11 @@
                         @error('vessel_name') <div class="error-text">{{ $message }}</div> @enderror
                     </div>
 
-                    <div class="field">
-                        <label for="vessel_eta">Vessel ETA Date</label>
-                        <input type="date" id="vessel_eta" name="vessel_eta" value="{{ old('vessel_eta', $order->vessel_eta ? \Illuminate\Support\Carbon::parse($order->vessel_eta)->toDateString() : '') }}">
-                        @error('vessel_eta') <div class="error-text">{{ $message }}</div> @enderror
-                    </div>
+                        <div class="field">
+                            <label for="vessel_eta">Vessel ETA Date</label>
+                            <input type="date" id="vessel_eta" name="vessel_eta" min="2000-01-01" max="2099-12-31" value="{{ old('vessel_eta', $order->vessel_eta ? \Illuminate\Support\Carbon::parse($order->vessel_eta)->toDateString() : '') }}">
+                            @error('vessel_eta') <div class="error-text">{{ $message }}</div> @enderror
+                        </div>
 
                     <div class="field">
                         <label for="release_order_status">Release Order Status</label>

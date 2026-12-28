@@ -30,7 +30,7 @@
             <form class="filter-bar" style="margin:0; flex:1" method="GET" action="{{ route('job-orders.index') }}">
                 <div class="field grow">
                     <label>Search</label>
-                    <input type="text" name="q" value="{{ request('q') }}" placeholder="Order no, customer, description...">
+                    <input type="text" name="q" value="{{ request('q') }}" placeholder="Order no, BL, container, vessel, customer, driver, vehicle...">
                 </div>
                 <div class="field">
                     <label>Status</label>
@@ -83,32 +83,62 @@
                     </tr>
                     </thead>
                     <tbody>
+                    @php
+                        $searchQ = trim((string) request('q', ''));
+                        $hl = function ($text) use ($searchQ) {
+                            $safe = e((string) ($text ?? ''));
+                            if ($searchQ === '' || $safe === '') {
+                                return $safe;
+                            }
+                            return preg_replace(
+                                '/(' . preg_quote(e($searchQ), '/') . ')/i',
+                                '<mark style="background:#fef08a;color:#0f172a;padding:0 2px;border-radius:3px;">$1</mark>',
+                                $safe
+                            );
+                        };
+                    @endphp
                     @forelse($orders as $order)
                         <tr>
                             <td class="muted">{{ $orders->firstItem() + $loop->index }}</td>
                             <td class="nowrap">{{ fmt_date($order->order_date) }}</td>
-                            <td><a class="link" href="{{ route('job-orders.show', $order) }}">{{ $order->order_no }}</a></td>
-                            <td>{{ $order->customer->name ?? '-' }}</td>
-                            <td>{{ \Illuminate\Support\Str::limit($order->description, 34) }}</td>
-                            <td>{{ $order->bl_no ?: '-' }}</td>
+                            <td><a class="link" href="{{ route('job-orders.show', $order) }}">{!! $hl($order->order_no) !!}</a></td>
+                            <td>{!! $hl($order->customer->name ?? '-') !!}</td>
+                            <td>{!! $hl(\Illuminate\Support\Str::limit($order->description, 34)) !!}</td>
+                            <td>{!! $order->bl_no ? $hl($order->bl_no) : '-' !!}</td>
                             <td style="white-space:normal;min-width:130px;">
                                 @php
-                                    $cNos = array_values(array_filter(array_map('trim', explode(',', (string) ($order->container_no ?: ($order->deposits->first()?->container_no ?? ''))))));
+                                    $rawContainers = (string) ($order->container_no ?? '');
+                                    $cNos = array_values(array_filter(array_map('trim', explode(',', $rawContainers)), fn ($v) => $v !== '' && strtoupper($v) !== 'N/A'));
+                                    if (empty($cNos)) {
+                                        $cNos = $order->deposits->pluck('container_no')
+                                            ->merge($order->portEntries->pluck('container_no'))
+                                            ->flatMap(fn ($v) => array_map('trim', explode(',', (string) $v)))
+                                            ->filter(fn ($v) => $v !== '' && strtoupper($v) !== 'N/A')
+                                            ->unique()
+                                            ->values()
+                                            ->all();
+                                    }
                                 @endphp
                                 @if(count($cNos))
                                     @foreach($cNos as $cn)
-                                        <div>{{ $cn }}</div>
+                                        <div>{!! $hl($cn) !!}</div>
                                     @endforeach
                                 @else
                                     -
                                 @endif
                             </td>
-                            <td>{{ $order->no_of_packages ?: '-' }}</td>
+                            <td>{!! $order->no_of_packages ? $hl($order->no_of_packages) : '-' !!}</td>
                             <td>
-                                {{ $order->vessel_name ?: '-' }}
+                                {!! $order->vessel_name ? $hl($order->vessel_name) : '-' !!}
                                 @if($order->vessel_eta)
-                                    @php $etaArrived = \Illuminate\Support\Carbon::parse($order->vessel_eta)->startOfDay()->lte(now()->startOfDay()); @endphp
-                                    <div class="small" style="font-weight:700;color:{{ $etaArrived ? '#059669' : '#dc2626' }};">{{ fmt_date($order->vessel_eta) }}</div>
+                                    @php
+                                        $etaCarbon = \Illuminate\Support\Carbon::parse($order->vessel_eta)->startOfDay();
+                                        $etaBadYear = $etaCarbon->year < 2000;
+                                        $etaArrived = ! $etaBadYear && $etaCarbon->lte(now()->startOfDay());
+                                    @endphp
+                                    <div class="small" style="font-weight:700;color:{{ $etaBadYear ? '#d97706' : ($etaArrived ? '#059669' : '#dc2626') }};">
+                                        {{ fmt_date($order->vessel_eta) }}@if($etaBadYear) ⚠@endif
+                                    </div>
                                 @endif
                             </td>
                             <td>
