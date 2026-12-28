@@ -550,6 +550,8 @@ class JobOrderController extends Controller
             'border_agent' => ['nullable', 'string', 'max:150'],
             'description' => ['required', 'string', 'max:2000'],
             'bl_no' => ['nullable', 'string', 'max:100'],
+            'igm_no' => ['nullable', 'string', 'max:100'],
+            'index_no' => ['nullable', 'string', 'max:100'],
             'container_no' => ['nullable', 'string', 'max:100'],
             'no_of_packages' => ['nullable', 'string', 'max:150'],
             'document_received_date' => ['nullable', 'date'],

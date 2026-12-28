@@ -203,6 +203,16 @@
                             <input type="text" id="gd_no" name="gd_no" value="{{ old('gd_no', $order->gd_no) }}" placeholder="e.g. KAPE-HC-12345">
                         </div>
                         <div class="field">
+                            <label for="igm_no">IGM No.</label>
+                            <input type="text" id="igm_no" name="igm_no" value="{{ old('igm_no', $order->igm_no) }}" placeholder="e.g. IGM-12345">
+                            @error('igm_no') <div class="error-text">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="field">
+                            <label for="index_no">Index No.</label>
+                            <input type="text" id="index_no" name="index_no" value="{{ old('index_no', $order->index_no) }}" placeholder="e.g. IDX-123">
+                            @error('index_no') <div class="error-text">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="field">
                             <label for="gd_date">GD Date</label>
                             <input type="date" id="gd_date" name="gd_date" value="{{ old('gd_date', $order->gd_date ? \Illuminate\Support\Carbon::parse($order->gd_date)->toDateString() : '') }}">
                         </div>

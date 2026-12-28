@@ -41,16 +41,6 @@
                         <label for="email">Email</label>
                         <input type="email" id="email" name="email" value="{{ old('email', $company->email) }}">
                     </div>
-                    <div class="field">
-                        <label for="payment_account">Bank / Cash</label>
-                        <select id="payment_account" name="payment_account">
-                            <option value="">-- Select Bank / Cash --</option>
-                            <option value="Cash" @selected(old('payment_account', $company->payment_account) === 'Cash')>Cash</option>
-                            @foreach(\App\Models\Account::where('is_active', true)->orderBy('title')->get() as $acc)
-                                <option value="{{ $acc->title }}" @selected(old('payment_account', $company->payment_account) === $acc->title)>{{ $acc->title }} ({{ $acc->code }})</option>
-                            @endforeach
-                        </select>
-                    </div>
                     <div class="field col-2">
                         <label for="notes">Notes (optional)</label>
                         <textarea id="notes" name="notes" placeholder="Optional...">{{ old('notes', $company->notes) }}</textarea>
