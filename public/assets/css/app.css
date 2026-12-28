@@ -632,6 +632,9 @@ p { margin: 0; }
 .card-body.p0 > .table-wrap { padding: 0 12px; }
 table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
 table.tbl thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   background: #edf2f8;
   color: #2e3d5a;
   font-size: 11.5px;
