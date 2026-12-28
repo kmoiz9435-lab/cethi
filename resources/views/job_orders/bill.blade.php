@@ -179,7 +179,7 @@
                 </tr>
             </table>
 
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;align-items:start;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 420px),1fr));gap:16px;align-items:start;">
                 <table class="bill-tbl">
                     <thead>
                     <tr>

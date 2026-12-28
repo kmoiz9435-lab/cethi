@@ -120,8 +120,9 @@
             .table-wrap { width: 100% !important; max-width: 100% !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
             .tabs { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; gap: 6px !important; padding-bottom: 6px; }
             .tabs .tab { flex: 0 0 auto; white-space: nowrap; font-size: 0.8rem; padding: 6px 10px; }
-            .form-grid, .form-grid.cols-4, .two-col, .dl { grid-template-columns: 1fr !important; }
-            .form-grid .col-2, .form-grid .full, .dl-item.full { grid-column: 1 / -1 !important; }
+            .form-grid, .form-grid.cols-3, .form-grid.cols-4, .two-col, .dl { grid-template-columns: 1fr !important; }
+            .form-grid .col-2, .form-grid .col-3, .form-grid .full, .dl-item.full { grid-column: 1 / -1 !important; }
+            .select2-container { width: 100% !important; max-width: 100% !important; min-width: 0 !important; }
             .tv-row { grid-template-columns: 1fr !important; }
             .form-actions { flex-direction: column !important; align-items: stretch !important; gap: 8px; }
             .form-actions > div { width: 100%; display: flex; gap: 8px; }
@@ -212,12 +213,13 @@
         </a>
 
         <div class="nav-dropdown">
-            <button type="button" class="top-nav-link {{ request()->routeIs('transport.*', 'vehicles.*', 'shipping-lines.*', 'customers.*', 'investors.*', 'staff.*') ? 'active' : '' }}">
+            <button type="button" class="top-nav-link {{ request()->routeIs('transport.*', 'vehicles.*', 'shipping-lines.*', 'insurance-companies.*', 'customers.*', 'investors.*', 'staff.*') ? 'active' : '' }}">
                 @include('partials.icon', ['name' => 'customers']) Parties &amp; Staff &#9662;
             </button>
             <div class="nav-dropdown-menu">
                 <a class="nav-dropdown-item {{ request()->routeIs('transport.*', 'vehicles.*') ? 'active' : '' }}" href="{{ route('transport.index') }}">@include('partials.icon', ['name' => 'transport']) Transport</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('shipping-lines.*') ? 'active' : '' }}" href="{{ route('shipping-lines.index') }}">@include('partials.icon', ['name' => 'lines']) Shipping Lines</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('insurance-companies.*') ? 'active' : '' }}" href="{{ route('insurance-companies.index') }}">@include('partials.icon', ['name' => 'deposits']) Insurance Companies</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('customers.*') ? 'active' : '' }}" href="{{ route('customers.index') }}">@include('partials.icon', ['name' => 'customers']) Customers</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('investors.*') ? 'active' : '' }}" href="{{ route('investors.index') }}">@include('partials.icon', ['name' => 'investors']) Investors</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('staff.*') && !request()->routeIs('staff.portal') ? 'active' : '' }}" href="{{ route('staff.index') }}">@include('partials.icon', ['name' => 'staff']) Staff</a>

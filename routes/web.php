@@ -8,6 +8,7 @@ use App\Http\Controllers\DepositController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\InvestorController;
+use App\Http\Controllers\InsuranceCompanyController;
 use App\Http\Controllers\JobOrderController;
 use App\Http\Controllers\PortController;
 use App\Http\Controllers\ProfileController;
@@ -65,6 +66,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/deposits/{deposit}/print', [DepositController::class, 'print'])->name('deposits.print');
     Route::get('/shipping-lines', [ShippingLineController::class, 'index'])->name('shipping-lines.index');
     Route::get('/shipping-lines/{shippingLine}/print', [ShippingLineController::class, 'print'])->name('shipping-lines.print');
+
+    // Insurance Companies
+    Route::get('/insurance-companies', [InsuranceCompanyController::class, 'index'])->name('insurance-companies.index');
 
     // Transport
     Route::get('/transport', [TransportController::class, 'index'])->name('transport.index');
@@ -145,6 +149,13 @@ Route::middleware('auth')->group(function () {
         Route::get('/shipping-lines/{shippingLine}/edit', [ShippingLineController::class, 'edit'])->name('shipping-lines.edit');
         Route::put('/shipping-lines/{shippingLine}', [ShippingLineController::class, 'update'])->name('shipping-lines.update');
         Route::delete('/shipping-lines/{shippingLine}', [ShippingLineController::class, 'destroy'])->name('shipping-lines.destroy');
+
+        Route::get('/insurance-companies/create', [InsuranceCompanyController::class, 'create'])->name('insurance-companies.create');
+        Route::post('/insurance-companies', [InsuranceCompanyController::class, 'store'])->name('insurance-companies.store');
+        Route::get('/insurance-companies/{insuranceCompany}/edit', [InsuranceCompanyController::class, 'edit'])->name('insurance-companies.edit');
+        Route::put('/insurance-companies/{insuranceCompany}', [InsuranceCompanyController::class, 'update'])->name('insurance-companies.update');
+        Route::delete('/insurance-companies/{insuranceCompany}', [InsuranceCompanyController::class, 'destroy'])->name('insurance-companies.destroy');
+        Route::get('/insurance-companies/{insuranceCompany}', [InsuranceCompanyController::class, 'show'])->name('insurance-companies.show');
 
         Route::get('/transport/create', [TransportController::class, 'create'])->name('transport.create');
         Route::post('/transport', [TransportController::class, 'store'])->name('transport.store');

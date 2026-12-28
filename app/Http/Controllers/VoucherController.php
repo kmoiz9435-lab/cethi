@@ -146,22 +146,7 @@ class VoucherController extends Controller
 
         $voucher = Voucher::create($data);
 
-        // If a payment voucher is linked to a staff member, mirror it into staff_payments ledger
-        if ($data['type'] === 'payment' && $staffId) {
-            $staffMember = \App\Models\Staff::find($staffId);
-            if ($staffMember) {
-                \App\Models\StaffPayment::create([
-                    'staff_id' => $staffMember->id,
-                    'amount' => $voucher->amount,
-                    'type' => 'advance',
-                    'pay_date' => $voucher->voucher_date,
-                    'payment_method' => $voucher->account?->title ?? $voucher->payment_method,
-                    'notes' => trim("Voucher {$voucher->voucher_no}" . ($voucher->description ? " — {$voucher->description}" : '')),
-                    'created_by' => auth()->id(),
-                ]);
-            }
-        }
-
+        $this->syncStaffPayment($voucher, $staffId);
         $this->syncInvestorTransaction($voucher);
 
         log_activity('voucher', "{$voucher->typeLabel($voucher->type)} {$voucher->voucher_no} of " . pkr($voucher->amount) . " ({$voucher->party}) created");
@@ -177,10 +162,11 @@ class VoucherController extends Controller
 
     public function update(Request $request, Voucher $voucher)
     {
-        $this->applyUnifiedParty($request);
+        $staffId = $this->applyUnifiedParty($request);
         $data = $this->validated($request);
         $data['payment_method'] = $data['payment_method'] ?: ($voucher->payment_method ?: 'Account');
         $voucher->update($data);
+        $this->syncStaffPayment($voucher, $staffId);
         $this->syncInvestorTransaction($voucher);
         log_activity('voucher', "Voucher {$voucher->voucher_no} updated");
 
@@ -222,11 +208,47 @@ class VoucherController extends Controller
     {
         $no = $voucher->voucher_no;
         $type = $voucher->type;
+        \App\Models\StaffPayment::where('notes', 'like', "Voucher {$no}%")->delete();
         \App\Models\InvestorTransaction::where('notes', 'like', "Voucher {$no}%")->delete();
         $voucher->delete();
         log_activity('voucher', "Voucher {$no} deleted");
 
         return redirect()->route('vouchers.index', ['type' => $type])->with('success', "Voucher {$no} delete ho gaya.");
+    }
+
+    private function syncStaffPayment(Voucher $voucher, mixed $staffId): void
+    {
+        $existing = \App\Models\StaffPayment::where('notes', 'like', "Voucher {$voucher->voucher_no}%")->first();
+
+        if ($voucher->type !== 'payment' || ! $staffId) {
+            if ($existing) {
+                $existing->delete();
+            }
+            return;
+        }
+
+        $staffMember = \App\Models\Staff::find($staffId);
+        if (! $staffMember) {
+            if ($existing) {
+                $existing->delete();
+            }
+            return;
+        }
+
+        $payload = [
+            'staff_id' => $staffMember->id,
+            'amount' => $voucher->amount,
+            'type' => 'advance',
+            'pay_date' => $voucher->voucher_date,
+            'payment_method' => $voucher->account?->title ?? $voucher->payment_method,
+            'notes' => trim("Voucher {$voucher->voucher_no}" . ($voucher->description ? " — {$voucher->description}" : '')),
+        ];
+
+        if ($existing) {
+            $existing->update($payload);
+        } else {
+            \App\Models\StaffPayment::create($payload + ['created_by' => auth()->id()]);
+        }
     }
 
     private function syncInvestorTransaction(Voucher $voucher): void

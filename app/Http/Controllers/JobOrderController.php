@@ -118,7 +118,16 @@ class JobOrderController extends Controller
             ->orderBy('border_agent')
             ->pluck('border_agent');
 
-        $insuranceCompanies = collect(['Shaheen Insurance Pvt Ltd', 'Crescent Star Insurance'])
+        $insuranceCompanies = collect(['Shaheen Insurance Pvt Ltd', 'Crescent Star Insurance']);
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('insurance_companies')) {
+                $insuranceCompanies = $insuranceCompanies->merge(
+                    \App\Models\InsuranceCompany::orderBy('name')->pluck('name')
+                );
+            }
+        } catch (\Throwable $e) {
+        }
+        $insuranceCompanies = $insuranceCompanies
             ->merge(
                 JobOrder::query()
                     ->whereNotNull('insurance_company')

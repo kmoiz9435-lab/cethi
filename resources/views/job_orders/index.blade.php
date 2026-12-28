@@ -57,6 +57,7 @@
         </div>
         <div class="card-body p0">
             <style>
+                .job-orders-table-wrap { max-height: none !important; }
                 @media (min-width: 769px) {
                     .job-orders-table-wrap { overflow: visible !important; }
                 }
