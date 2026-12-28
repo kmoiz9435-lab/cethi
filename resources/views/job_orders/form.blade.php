@@ -62,8 +62,8 @@
                     <input type="hidden" name="status" value="{{ old('status', $order->status ?? 'pending') }}">
 
                     <div class="field">
-                        <label for="description">Description <span class="req">*</span></label>
-                        <textarea id="description" name="description" required placeholder="Maal ki tafseel, e.g. Steel Fabrication, Container Loading...">{{ old('description', $order->description) }}</textarea>
+                        <label for="description">Commodity <span class="req">*</span></label>
+                        <textarea id="description" name="description" required placeholder="Maal ki tafseel, e.g. Steel Fabrication, Machinery...">{{ old('description', $order->description) }}</textarea>
                         @error('description') <div class="error-text">{{ $message }}</div> @enderror
                     </div>
 
@@ -229,7 +229,7 @@
                         </div>
                         <div class="field">
                             <label for="commodity">Commodity</label>
-                            <input type="text" id="commodity" name="commodity" value="{{ old('commodity', $order->commodity) }}" placeholder="e.g. Steel Fabrication / Machinery">
+                            <input type="text" id="commodity" name="commodity" value="{{ old('commodity', $order->commodity ?: $order->description) }}" placeholder="e.g. Steel Fabrication / Machinery">
                             @error('commodity') <div class="error-text">{{ $message }}</div> @enderror
                         </div>
                         <div class="field">
@@ -260,11 +260,12 @@
                             </small>
                             <script>
                                 function calcInsComm() {
-                                    var duty = parseFloat(document.getElementById('duty').value || 0);
-                                    var pct = parseFloat(document.getElementById('insurance_commission_percent').value || 0);
+                                    var duty = parseFloat((document.getElementById('duty').value || '0').replace(/,/g, '')) || 0;
+                                    var pct = parseFloat((document.getElementById('insurance_commission_percent').value || '0').replace(/,/g, '')) || 0;
                                     var amt = (duty * pct / 100).toFixed(2);
                                     document.getElementById('ins_comm_preview').innerText = 'Commission Payable: PKR ' + Number(amt).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
                                 }
+                                document.addEventListener('DOMContentLoaded', calcInsComm);
                             </script>
                         </div>
                         <div class="field">
@@ -316,17 +317,6 @@
                             <input type="date" id="transport_demand_date" name="transport_demand_date" value="{{ old('transport_demand_date', now()->toDateString()) }}">
                         </div>
                         <div class="field">
-                            <label for="transport_date">Gate Out Date</label>
-                            <input type="date" id="transport_date" name="transport_date" value="{{ old('transport_date', $existingTransport?->trip_date ? \Illuminate\Support\Carbon::parse($existingTransport->trip_date)->toDateString() : now()->toDateString()) }}">
-                        </div>
-                        <div class="field">
-                            <label for="transport_gate_out_status">Gate Out Status</label>
-                            <select id="transport_gate_out_status" name="transport_gate_out_status">
-                                <option value="pending" @selected(old('transport_gate_out_status', $existingTransport?->status ?? 'pending') !== 'gate_out')>Pending</option>
-                                <option value="gate_out" @selected(old('transport_gate_out_status', $existingTransport?->status) === 'gate_out')>Gate Out</option>
-                            </select>
-                        </div>
-                        <div class="field">
                             <label for="transport_from">From Location (Port)</label>
                             <select id="transport_from" name="transport_from">
                                 <option value="">-- Select Port --</option>
@@ -354,8 +344,11 @@
                             <input type="text" id="transport_notes" name="transport_notes" value="{{ old('transport_notes', $existingTransport?->notes) }}" placeholder="Optional...">
                         </div>
                         <div class="field" style="grid-column: 1 / -1;">
-                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                                <label style="margin:0;">Vehicles, Containers &amp; Drivers</label>
+                            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+                                <div style="display:flex;align-items:center;gap:10px;">
+                                    <label style="margin:0;">Vehicles, Containers &amp; Drivers</label>
+                                    <span id="gate-out-summary-badge" class="badge badge-gold" style="font-size:11px;"></span>
+                                </div>
                                 <button type="button" class="btn btn-outline btn-sm" id="add-transport-vehicle-btn">+ Add More</button>
                             </div>
                             <div id="transport-vehicles-list" style="display:flex;flex-direction:column;gap:8px;">
@@ -369,6 +362,7 @@
                                         for ($idx = 0; $idx < $rowCount; $idx++) {
                                             $t = $existingTrs->get($idx);
                                             $tvRows[] = [
+                                                'loading_date' => ($t && $t->status === 'gate_out' && $t->trip_date) ? \Illuminate\Support\Carbon::parse($t->trip_date)->toDateString() : '',
                                                 'vehicle_no' => $t?->vehicle?->vehicle_no ?? '',
                                                 'container_no' => $cList[$idx] ?? '',
                                                 'driver_name' => ($t && $t->driver_name !== 'TBD') ? $t->driver_name : '',
@@ -378,7 +372,16 @@
                                     }
                                 @endphp
                                 @foreach($tvRows as $idx => $tv)
-                                    <div class="tv-row" style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:8px;align-items:end;">
+                                    @php
+                                        $tvDate = $tv['loading_date'] ?? '';
+                                        $tvFuture = $tvDate && \Illuminate\Support\Carbon::parse($tvDate)->isFuture();
+                                        $tvPending = !empty($tv['is_pending']) || !$tvDate || $tvFuture;
+                                    @endphp
+                                    <div class="tv-row" style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto auto;gap:8px;align-items:end;">
+                                        <div>
+                                            <small style="color:#64748b;">Loading Date</small>
+                                            <input type="date" class="tv-loading-date" name="transport_vehicles[{{ $idx }}][loading_date]" value="{{ $tvDate }}" onchange="if(this.value){this.closest('.tv-row').querySelector('.tv-pending-chk').checked=false;} updateGateOutSummary()">
+                                        </div>
                                         <div>
                                             <small style="color:#64748b;">Vehicle (No.)</small>
                                             <input type="text" name="transport_vehicles[{{ $idx }}][vehicle_no]" value="{{ $tv['vehicle_no'] ?? '' }}" placeholder="e.g. TKA-1234">
@@ -388,35 +391,67 @@
                                             <input type="text" class="tv-container-input" name="transport_vehicles[{{ $idx }}][container_no]" value="{{ $tv['container_no'] ?? '' }}" placeholder="e.g. MSKU1234567">
                                         </div>
                                         <div>
-                                            <small style="color:#64748b;">Driver Name</small>
-                                            <input type="text" name="transport_vehicles[{{ $idx }}][driver_name]" value="{{ $tv['driver_name'] ?? '' }}" placeholder="e.g. Muhammad Aslam">
-                                        </div>
-                                        <div>
                                             <small style="color:#64748b;">Driver Phone</small>
                                             <input type="text" name="transport_vehicles[{{ $idx }}][driver_phone]" value="{{ $tv['driver_phone'] ?? '' }}" placeholder="03XX-XXXXXXX">
                                         </div>
-                                        <button type="button" class="btn btn-danger btn-sm tv-remove-btn" onclick="this.closest('.tv-row').remove()" title="Remove">&times;</button>
+                                        <label style="display:inline-flex;align-items:center;gap:5px;height:36px;padding:0 8px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;cursor:pointer;font-size:12px;font-weight:600;color:#334155;white-space:nowrap;margin:0;">
+                                            <input type="checkbox" class="tv-pending-chk" name="transport_vehicles[{{ $idx }}][is_pending]" value="1" @checked($tvPending) onchange="if(this.checked){this.closest('.tv-row').querySelector('.tv-loading-date').value='';} updateGateOutSummary()">
+                                            Pending
+                                        </label>
+                                        <button type="button" class="btn btn-danger btn-sm tv-remove-btn" onclick="this.closest('.tv-row').remove(); updateGateOutSummary();" title="Remove">&times;</button>
                                     </div>
                                 @endforeach
                             </div>
                             <script>
+                                function updateGateOutSummary() {
+                                    const rows = document.querySelectorAll('#transport-vehicles-list .tv-row');
+                                    const today = new Date().toISOString().slice(0, 10);
+                                    const total = rows.length;
+                                    let out = 0;
+                                    rows.forEach(r => {
+                                        const d = r.querySelector('.tv-loading-date');
+                                        const chk = r.querySelector('.tv-pending-chk');
+                                        const val = d ? d.value : '';
+                                        if (val && val <= today && !(chk && chk.checked)) {
+                                            out++;
+                                        }
+                                    });
+                                    const pending = total - out;
+                                    const badge = document.getElementById('gate-out-summary-badge');
+                                    if (!badge) return;
+                                    if (total === 0) {
+                                        badge.textContent = '';
+                                        return;
+                                    }
+                                    if (pending === 0) {
+                                        badge.className = 'badge badge-green';
+                                        badge.textContent = `All Gate Out (${out}/${total})`;
+                                    } else {
+                                        badge.className = out > 0 ? 'badge badge-gold' : 'badge badge-red';
+                                        badge.textContent = `${out} Gate Out · ${pending} Pending`;
+                                    }
+                                }
                                 (function(){
                                     let tvIdx = {{ count($tvRows) }};
                                     document.getElementById('add-transport-vehicle-btn')?.addEventListener('click', function(){
                                         const list = document.getElementById('transport-vehicles-list');
                                         const row = document.createElement('div');
                                         row.className = 'tv-row';
-                                        row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:8px;align-items:end;';
+                                        row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto auto;gap:8px;align-items:end;';
                                         row.innerHTML = `
+                                            <div><small style="color:#64748b;">Loading Date</small><input type="date" class="tv-loading-date" name="transport_vehicles[${tvIdx}][loading_date]" onchange="if(this.value){this.closest('.tv-row').querySelector('.tv-pending-chk').checked=false;} updateGateOutSummary()"></div>
                                             <div><small style="color:#64748b;">Vehicle (No.)</small><input type="text" name="transport_vehicles[${tvIdx}][vehicle_no]" placeholder="e.g. TKA-1234"></div>
                                             <div><small style="color:#64748b;">Container No.</small><input type="text" class="tv-container-input" name="transport_vehicles[${tvIdx}][container_no]" placeholder="e.g. MSKU1234567"></div>
-                                            <div><small style="color:#64748b;">Driver Name</small><input type="text" name="transport_vehicles[${tvIdx}][driver_name]" placeholder="e.g. Muhammad Aslam"></div>
                                             <div><small style="color:#64748b;">Driver Phone</small><input type="text" name="transport_vehicles[${tvIdx}][driver_phone]" placeholder="03XX-XXXXXXX"></div>
-                                            <button type="button" class="btn btn-danger btn-sm tv-remove-btn" onclick="this.closest('.tv-row').remove()" title="Remove">&times;</button>
+                                            <label style="display:inline-flex;align-items:center;gap:5px;height:36px;padding:0 8px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;cursor:pointer;font-size:12px;font-weight:600;color:#334155;white-space:nowrap;margin:0;"><input type="checkbox" class="tv-pending-chk" name="transport_vehicles[${tvIdx}][is_pending]" value="1" checked onchange="if(this.checked){this.closest('.tv-row').querySelector('.tv-loading-date').value='';} updateGateOutSummary()">Pending</label>
+                                            <button type="button" class="btn btn-danger btn-sm tv-remove-btn" onclick="this.closest('.tv-row').remove(); updateGateOutSummary();" title="Remove">&times;</button>
                                         `;
                                         list.appendChild(row);
                                         tvIdx++;
+                                        updateGateOutSummary();
                                     });
+                                    document.addEventListener('DOMContentLoaded', updateGateOutSummary);
+                                    updateGateOutSummary();
                                 })();
                             </script>
                         </div>

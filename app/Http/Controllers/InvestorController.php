@@ -80,62 +80,92 @@ class InvestorController extends Controller
     {
         $investor->load([
             'transactions' => fn ($q) => $q->orderBy('txn_date')->orderBy('id'),
-            'vouchers' => fn ($q) => $q->with('account')->orderBy('voucher_date')->orderBy('id'),
+            'vouchers' => fn ($q) => $q->with(['account', 'jobOrder'])->orderBy('voucher_date')->orderBy('id'),
+            'deposits' => fn ($q) => $q->with(['shippingLine', 'jobOrder'])->orderBy('deposit_date')->orderBy('id'),
         ]);
 
         $totals = [
-            'invested' => $investor->totalByType('investment'),
+            'invested' => (float) $investor->deposits->sum('deposit_amount') + $investor->totalByType('investment'),
             'profit' => $investor->totalByType('profit'),
             'withdrawn' => $investor->totalByType('withdrawal'),
         ];
 
+        $commissionTotal = (float) $investor->deposits->sum(function ($d) {
+            $amt = (float) ($d->investor_commission_amount ?? 0);
+            return $amt > 0 ? $amt : (float) ($d->investor_profit ?? 0);
+        });
+        $totals['commission_total'] = $commissionTotal;
+        $totals['commission_payable'] = max(0.0, $commissionTotal - (float) $totals['profit']);
+
         $entries = collect();
 
-        foreach ($investor->transactions as $txn) {
+        foreach ($investor->deposits as $dep) {
+            $comm = (float) ($dep->investor_commission_amount ?? 0);
+            if ($comm <= 0) {
+                $comm = (float) ($dep->investor_profit ?? 0);
+            }
             $entries->push([
-                'date' => $txn->txn_date,
-                'particulars' => status_label($txn->type) . ($txn->notes ? ' – ' . $txn->notes : ''),
-                'doc' => 'TXN-' . $txn->id,
-                'investment' => $txn->type === 'investment' ? (float) $txn->amount : 0.0,
-                'returned' => $txn->type === 'withdrawal' ? (float) $txn->amount : 0.0,
-                'profit' => $txn->type === 'profit' ? (float) $txn->amount : 0.0,
-                'url' => null,
+                'date' => $dep->deposit_date,
+                'job_no' => $dep->jobOrder?->order_no ?: $dep->deposit_no,
+                'particulars' => ($dep->shippingLine?->name ?: 'Security Deposit') . ' (' . $dep->deposit_no . ')',
+                'investment' => (float) $dep->deposit_amount,
+                'cr_dr' => 'CR',
+                'commission' => $comm,
+                'url' => route('deposits.show', $dep),
             ]);
         }
 
         foreach ($investor->vouchers as $voucher) {
+            $isPayment = $voucher->type === 'payment';
             $entries->push([
                 'date' => $voucher->voucher_date,
+                'job_no' => $voucher->jobOrder?->order_no ?: $voucher->voucher_no,
                 'particulars' => Voucher::typeLabel($voucher->type)
                     . ($voucher->account ? ' – ' . $voucher->account->title : '')
                     . ($voucher->description ? ' – ' . $voucher->description : ''),
-                'doc' => $voucher->voucher_no,
-                'investment' => in_array($voucher->type, ['receipt', 'journal'], true) ? (float) $voucher->amount : 0.0,
-                'returned' => $voucher->type === 'payment' ? (float) $voucher->amount : 0.0,
-                'profit' => 0.0,
+                'investment' => (float) $voucher->amount,
+                'cr_dr' => $isPayment ? 'DR' : 'CR',
+                'commission' => 0.0,
                 'url' => route('vouchers.print', $voucher),
+            ]);
+        }
+
+        foreach ($investor->transactions as $txn) {
+            if ($txn->type === 'investment' && str_contains((string) $txn->notes, 'Security Deposit')) {
+                continue;
+            }
+            $isCr = $txn->type === 'investment';
+            $entries->push([
+                'date' => $txn->txn_date,
+                'job_no' => 'TXN-' . $txn->id,
+                'particulars' => status_label($txn->type) . ($txn->notes ? ' – ' . $txn->notes : ''),
+                'investment' => $txn->type === 'profit' ? 0.0 : (float) $txn->amount,
+                'cr_dr' => $isCr ? 'CR' : 'DR',
+                'commission' => $txn->type === 'profit' ? -(float) $txn->amount : 0.0,
+                'url' => null,
             ]);
         }
 
         $entries = $entries->sortBy(fn ($e) => \Illuminate\Support\Carbon::parse($e['date'])->toDateString())->values();
 
         $balance = 0.0;
-        $ledgerIn = 0.0;
-        $ledgerOut = 0.0;
-        $ledgerProfit = 0.0;
-        $entries = $entries->map(function ($entry) use (&$balance, &$ledgerIn, &$ledgerOut, &$ledgerProfit) {
-            $ledgerIn += $entry['investment'];
-            $ledgerOut += $entry['returned'];
-            $ledgerProfit += $entry['profit'];
-            $balance += $entry['investment'] - $entry['returned'];
-            $entry['balance'] = $balance;
+        $ledgerCr = 0.0;
+        $ledgerDr = 0.0;
+        $ledgerComm = 0.0;
+        foreach ($entries as $entry) {
+            if ($entry['cr_dr'] === 'CR') {
+                $ledgerCr += $entry['investment'];
+                $balance += $entry['investment'];
+            } else {
+                $ledgerDr += $entry['investment'];
+                $balance -= $entry['investment'];
+            }
+            $ledgerComm += $entry['commission'];
+        }
 
-            return $entry;
-        });
-
-        $totals['ledger_in'] = $ledgerIn;
-        $totals['returned'] = $ledgerOut;
-        $totals['profit_paid'] = $ledgerProfit;
+        $totals['ledger_cr'] = $ledgerCr;
+        $totals['ledger_dr'] = $ledgerDr;
+        $totals['commission_net'] = $ledgerComm;
         $totals['balance'] = $balance;
 
         return [$entries, $totals];

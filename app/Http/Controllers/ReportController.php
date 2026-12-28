@@ -55,8 +55,7 @@ class ReportController extends Controller
                 ->where(function ($w) {
                     $w->whereNotNull('delivery_date')
                         ->orWhere('status', 'completed')
-                        ->orWhereHas('transports')
-                        ->orWhereHas('portEntries');
+                        ->orWhereHas('transports', fn ($t) => $t->where('status', 'gate_out'));
                 })
                 ->orderByDesc('id');
             if ($request->filled('customer_id')) $ldQuery->where('customer_id', $request->customer_id);
@@ -117,13 +116,38 @@ class ReportController extends Controller
             }
             $allGo = $goQuery->get();
             $goStatus = $request->query('go_status', 'all');
-            $isGatedOut = fn ($o) => ! empty($o->delivery_date) || $o->status === 'completed' || $o->transports->first()?->status === 'gate_out';
-            $gatedOutOrders = $goStatus === 'pending'
-                ? collect()
-                : $allGo->filter($isGatedOut)->values();
-            $remainingOrders = $goStatus === 'gated_out'
-                ? collect()
-                : $allGo->reject($isGatedOut)->values();
+            $gatedOutOrders = collect();
+            $remainingOrders = collect();
+            foreach ($allGo as $o) {
+                $cList = array_values(array_filter(array_map('trim', explode(',', (string) $o->container_no))));
+                $trList = $o->transports->values();
+                $subCount = max(1, count($cList), $trList->count());
+                for ($idx = 0; $idx < $subCount; $idx++) {
+                    $tr = $trList->get($idx);
+                    $rowContainer = $cList[$idx] ?? '';
+                    if ($rowContainer === '' && $tr && preg_match('/Container:\s*([^|]+)/i', (string) $tr->notes, $cm)) {
+                        $rowContainer = trim($cm[1]);
+                    }
+                    $isFuture = $tr?->trip_date && \Illuminate\Support\Carbon::parse($tr->trip_date)->isFuture();
+                    $isOut = ($tr && $tr->status === 'gate_out' && ! $isFuture) || (! $tr && (! empty($o->delivery_date) || $o->status === 'completed'));
+                    $row = (object) [
+                        'order' => $o,
+                        'transport' => $tr,
+                        'container_no' => $rowContainer ?: ($o->container_no ?: '-'),
+                        'vehicle_no' => $tr?->vehicle?->vehicle_no ?: '-',
+                        'gate_out_date' => $isOut ? ($tr?->trip_date ?: $o->delivery_date) : null,
+                    ];
+                    if ($isOut) {
+                        if ($goStatus !== 'pending') {
+                            $gatedOutOrders->push($row);
+                        }
+                    } else {
+                        if ($goStatus !== 'gated_out') {
+                            $remainingOrders->push($row);
+                        }
+                    }
+                }
+            }
             $customers = Customer::orderBy('name')->get(['id', 'name']);
             $selectedCustomer = $request->filled('customer_id') ? Customer::find($request->customer_id) : null;
             $data = compact('gatedOutOrders', 'remainingOrders', 'customers', 'selectedCustomer', 'goStatus');
@@ -228,6 +252,7 @@ class ReportController extends Controller
 
         if ($tab === 'customers') {
             $custQuery = Customer::query()
+                ->with(['jobOrders' => fn ($jq) => $jq->where('status', '!=', 'cancelled')->orderByDesc('id')->select('id', 'customer_id', 'order_no', 'bl_no')])
                 ->withSum(['jobOrders as billed' => fn ($jq) => $jq->where('status', '!=', 'cancelled')], 'total_amount')
                 ->withSum('payments as received', 'amount')
                 ->withSum(['vouchers as voucher_received' => fn ($vq) => $vq->where('type', 'receipt')], 'amount')
@@ -306,7 +331,7 @@ class ReportController extends Controller
         }
 
         if ($tab === 'jobs') {
-            $jobQuery = JobOrder::with(['customer', 'transports', 'portEntries', 'expenses', 'vouchers'])
+            $jobQuery = JobOrder::with(['customer', 'transports', 'portEntries', 'expenses', 'vouchers', 'deposits.investor'])
                 ->orderByDesc('order_date')->orderByDesc('id');
             if ($request->filled('customer_id')) $jobQuery->where('customer_id', $request->customer_id);
             if ($from) $jobQuery->whereDate('order_date', '>=', $from);

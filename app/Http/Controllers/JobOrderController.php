@@ -398,6 +398,12 @@ class JobOrderController extends Controller
                     ? trim('Container: ' . $rowContainer . ($baseNote !== '' ? ' | ' . $baseNote : ''))
                     : ($baseNote !== '' ? $baseNote : null);
 
+                $isPending = !empty($row['is_pending']);
+                $rowLoadingDate = $isPending ? '' : trim((string) ($row['loading_date'] ?? ''));
+                $rowStatus = (!$isPending && $rowLoadingDate !== '' && ! \Illuminate\Support\Carbon::parse($rowLoadingDate)->isFuture()) ? 'gate_out' : 'pending';
+
+                $fallbackDate = $existingTransports[$i]->trip_date ?? $order->order_date ?? now()->toDateString();
+
                 $transportData = [
                     'transport_name' => $request->input('transport_name'),
                     'transport_phone' => $request->input('transport_phone'),
@@ -407,11 +413,11 @@ class JobOrderController extends Controller
                     'driver_phone' => $row['driver_phone'] ?? null,
                     'from_location' => $request->input('transport_from') ?: 'Port',
                     'to_location' => $request->input('transport_to') ?: 'Destination',
-                    'trip_date' => $request->input('transport_date') ?: $order->order_date,
+                    'trip_date' => $rowLoadingDate !== '' ? $rowLoadingDate : $fallbackDate,
                     'fare_amount' => $i === 0 ? (float) ($request->input('transport_fare') ?: 0) : 0,
                     'diesel_amount' => $i === 0 ? (float) ($request->input('transport_diesel') ?: 0) : 0,
                     'other_expense' => $i === 0 ? (float) ($request->input('transport_other') ?: 0) : 0,
-                    'status' => $request->input('transport_gate_out_status', 'pending'),
+                    'status' => $rowStatus,
                     'notes' => $rowNote,
                 ];
                 if (isset($existingTransports[$i])) {
@@ -423,6 +429,14 @@ class JobOrderController extends Controller
                         'created_by' => auth()->id(),
                     ]));
                 }
+            }
+            $allTrs = $order->transports()->get();
+            if ($allTrs->isNotEmpty() && $allTrs->every(fn ($t) => $t->status === 'gate_out')) {
+                $order->delivery_date = $allTrs->pluck('trip_date')->filter()->max();
+                $order->save();
+            } else {
+                $order->delivery_date = null;
+                $order->save();
             }
         } elseif ($request->filled('transport_name') || $request->filled('transport_vehicle_id') || $request->filled('transport_driver_name') || $request->filled('transport_from') || $request->filled('transport_to')) {
             $transportData = [
@@ -543,6 +557,21 @@ class JobOrderController extends Controller
 
     private function validated(Request $request): array
     {
+        $numericFields = [
+            'assessable_value', 'duty', 'insurance', 'insurance_commission_percent',
+            'do_payment_amount', 'custom_expense', 'custom_expense_ao',
+            'custom_expense_pa', 'custom_expense_dc', 'custom_expense_other', 'rate',
+        ];
+        $cleaned = [];
+        foreach ($numericFields as $field) {
+            if ($request->has($field) && is_string($request->input($field))) {
+                $cleaned[$field] = str_replace(',', '', trim($request->input($field)));
+            }
+        }
+        if ($cleaned) {
+            $request->merge($cleaned);
+        }
+
         return $request->validate([
             'customer_id' => ['required', 'exists:customers,id'],
             'consignee_name' => ['nullable', 'string', 'max:150'],

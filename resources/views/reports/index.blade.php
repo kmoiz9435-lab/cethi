@@ -6,6 +6,16 @@
     <style>
         .tbl th.text-end { text-align: right !important; }
         .tbl th.text-center { text-align: center !important; }
+        @media print {
+            @page { size: A4 landscape; margin: 8mm; }
+            body, .main, .content { padding: 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; background: #fff !important; }
+            .card { border: none !important; box-shadow: none !important; margin: 0 !important; overflow: visible !important; }
+            .card-body, .table-wrap { padding: 0 !important; overflow: visible !important; width: 100% !important; }
+            .tbl { width: 100% !important; table-layout: auto !important; border-collapse: collapse !important; font-size: 8.5px !important; }
+            .tbl th, .tbl td { padding: 4px 5px !important; border: 1px solid #cbd5e1 !important; word-break: break-word !important; white-space: normal !important; }
+            .tbl th { font-size: 8px !important; background: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .page-head p { display: none !important; }
+        }
     </style>
     <div class="page-head">
         <div>
@@ -138,18 +148,18 @@
                     <table class="tbl" style="font-size:12px;border-collapse:collapse;">
                         <thead>
                         <tr>
+                            <th>LOADING DATE</th>
                             <th>JOB #</th>
                             <th>CUSTOMER</th>
-                            <th>CONTAINER #</th>
+                            <th>DESCRIPTION</th>
+                            <th>NO. OF PACKAGES</th>
+                            <th>GD WEIGHT</th>
+                            <th>CONTAINER NO</th>
+                            <th>VEHICLE</th>
                             <th>MARKA</th>
-                            <th>VEHICLE #</th>
-                            <th>LOADING DATE</th>
-                            <th>ARRIVAL AT PORT</th>
+                            <th>ETA</th>
                             <th>FREE DAYS</th>
                             <th>DETENTION START</th>
-                            <th>GD WEIGHT</th>
-                            <th>DESCRIPTION</th>
-                            <th>NO. OF CONT</th>
                             <th>TRANSPORTER</th>
                             <th>BORDER AGENT</th>
                         </tr>
@@ -177,24 +187,28 @@
                                     }
                                     $vehNo = $tr?->vehicle?->vehicle_no ?: '-';
                                     $drvName = ($tr && $tr->driver_name && $tr->driver_name !== 'TBD') ? $tr->driver_name : '';
+                                    $rowLoadDate = $tr?->trip_date ?: $lo->delivery_date;
+                                    $isFutureLoad = $rowLoadDate && \Illuminate\Support\Carbon::parse($rowLoadDate)->isFuture();
+                                    $rowIsOut = $rowLoadDate && !$isFutureLoad && (($tr?->status === 'gate_out') || !empty($lo->delivery_date));
                                 @endphp
+                                @if(!$rowIsOut) @continue @endif
                                 <tr>
+                                    <td class="nowrap">{{ $rowLoadDate ? fmt_date($rowLoadDate) : '-' }}</td>
                                     <td><a class="link" href="{{ route('job-orders.show', $lo) }}"><strong>{{ $lo->order_no }}</strong></a></td>
                                     <td>{{ $lo->customer->name ?? '-' }}</td>
+                                    <td>{{ strtoupper($lo->commodity ?: ($lo->description ?: '-')) }}</td>
+                                    <td>{{ $lo->no_of_packages ?: '-' }}</td>
+                                    <td>{{ $lo->gd_weight ?: '-' }}</td>
                                     <td><strong>{{ $rowContainer ?: '-' }}</strong></td>
-                                    <td>{{ strtoupper($lo->marka ?: ($lo->customer->name ?? '-')) }}</td>
                                     <td>
                                         <strong>{{ $vehNo }}</strong>
                                         @if($drvName)<br><span style="color:#334155;font-size:11px;">{{ $drvName }}</span>@endif
                                         @if($tr && $tr->driver_phone)<br><span style="color:#64748b;font-size:11px;">{{ $tr->driver_phone }}</span>@endif
                                     </td>
-                                    <td class="nowrap">{{ $tr?->trip_date ? fmt_date($tr->trip_date) : ($lo->delivery_date ? fmt_date($lo->delivery_date) : '-') }}</td>
+                                    <td>{{ strtoupper($lo->marka ?: ($lo->customer->name ?? '-')) }}</td>
                                     <td class="nowrap">{{ $lo->vessel_eta ? fmt_date($lo->vessel_eta) : '-' }}</td>
                                     <td>{{ $lo->free_days ? $lo->free_days . ' DAYS' : '-' }}</td>
                                     <td class="nowrap">{{ $detentionDate }}</td>
-                                    <td>{{ $lo->gd_weight ?: '-' }}</td>
-                                    <td>{{ strtoupper($lo->commodity ?: ($lo->description ?: '-')) }}</td>
-                                    <td>{{ '1X' . ($lo->size ?: '40') }} {{ $subCount === 1 && $lo->no_of_packages ? 'STC ' . $lo->no_of_packages . ' PKGS' : '' }}</td>
                                     <td>{{ strtoupper($tr?->transport_name ?: ($lo->transports->first()?->transport_name ?? '-')) }}</td>
                                     <td>{{ strtoupper($lo->border_agent ?: '-') }}</td>
                                 </tr>
@@ -213,7 +227,7 @@
     @if($tab === 'sheet')
         <div class="card">
             <div class="card-head">
-                <div class="card-title">@include('partials.icon', ['name' => 'job']) Job Tracking Sheet (Green = Gate Out / Loading, Yellow = Release OK / In Progress, White = Pending)</div>
+                <div class="card-title">@include('partials.icon', ['name' => 'job']) Job Tracking Sheet (Green = 100% Gate Out, Orange = Partial, Yellow = Release OK, White = Pending)</div>
             </div>
             <div class="card-body p0">
                 <div class="table-wrap">
@@ -229,23 +243,64 @@
                             <th style="background:#f59e0b;color:#111827;border:1px solid #d97706;">ETA</th>
                             <th style="background:#f59e0b;color:#111827;border:1px solid #d97706;">REMARKS / BONDED</th>
                             <th style="background:#f59e0b;color:#111827;border:1px solid #d97706;">DESTINATION</th>
+                            <th style="background:#f59e0b;color:#111827;border:1px solid #d97706;">VEHICLES / STATUS</th>
+                            <th class="no-print" style="background:#f59e0b;color:#111827;border:1px solid #d97706;text-align:center;">DETAIL</th>
                         </tr>
                         </thead>
                         <tbody>
                         @forelse($sheetOrders as $so)
                             @php
-                                $tr = $so->transports->first();
+                                $cList = array_values(array_filter(array_map('trim', explode(',', (string) $so->container_no))));
+                                $trList = $so->transports->values();
+                                $subCount = max(1, count($cList), $trList->count());
                                 $line = $so->deposits->first()?->shippingLine?->name ?? ($so->vessel_name ?: '-');
-                                $isGreen = !empty($so->delivery_date) || $so->status === 'completed' || ($tr?->status === 'gate_out');
-                                $isYellow = !$isGreen && (($so->release_order_status ?? 'pending') === 'cleared' || ($so->gd_status ?? 'pending') === 'cleared');
-                                $rowBg = $isGreen ? '#bbf7d0' : ($isYellow ? '#fef08a' : '#ffffff');
+                                $firstTr = $trList->first();
+
+                                $vehDetails = [];
+                                $outCount = 0;
+                                $pendingCount = 0;
+                                for ($idx = 0; $idx < $subCount; $idx++) {
+                                    $tr = $trList->get($idx);
+                                    $rowContainer = $cList[$idx] ?? '';
+                                    if ($rowContainer === '' && $tr && preg_match('/Container:\s*([^|]+)/i', (string) $tr->notes, $cm)) {
+                                        $rowContainer = trim($cm[1]);
+                                    }
+                                    $isRowFuture = $tr?->trip_date && \Illuminate\Support\Carbon::parse($tr->trip_date)->isFuture();
+                                    $isOut = ($tr && $tr->status === 'gate_out' && !$isRowFuture) || (!$tr && (!empty($so->delivery_date) || $so->status === 'completed'));
+                                    if ($isOut) $outCount++; else $pendingCount++;
+                                    $vehDetails[] = [
+                                        'container' => $rowContainer ?: '-',
+                                        'vehicle' => $tr?->vehicle?->vehicle_no ?: '-',
+                                        'phone' => $tr?->driver_phone ?: '-',
+                                        'date' => ($isOut && ($tr?->trip_date ?: $so->delivery_date)) ? fmt_date($tr?->trip_date ?: $so->delivery_date) : '-',
+                                        'status' => $isOut ? 'Gate Out' : 'Pending',
+                                    ];
+                                }
+
+                                $isGreen = $subCount > 0 && $outCount === $subCount;
+                                $isOrange = !$isGreen && $outCount > 0 && $pendingCount > 0;
+                                $isYellow = !$isGreen && !$isOrange && (($so->release_order_status ?? 'pending') === 'cleared' || ($so->gd_status ?? 'pending') === 'cleared');
+                                $rowBg = $isGreen ? '#bbf7d0' : ($isOrange ? '#fed7aa' : ($isYellow ? '#fef08a' : '#ffffff'));
+
                                 $remarks = [];
                                 if (($so->release_order_status ?? 'pending') === 'cleared') $remarks[] = 'RELEASE OK';
                                 else $remarks[] = 'RELEASE BALANCE';
                                 if (($so->gd_status ?? 'pending') === 'cleared') $remarks[] = 'GD CLEARED';
-                                if ($isGreen) $remarks[] = 'GATE OUT / LOADING';
-                                if ($tr && $tr->transport_name) $remarks[] = 'TRANSPORTER: ' . strtoupper($tr->transport_name);
+                                if ($firstTr && $firstTr->transport_name) $remarks[] = 'TRANSPORTER: ' . strtoupper($firstTr->transport_name);
                                 if ($so->gd_remarks) $remarks[] = strtoupper($so->gd_remarks);
+
+                                $modalPayload = [
+                                    'order_no' => $so->order_no,
+                                    'customer' => $so->customer->name ?? ($so->consignee_name ?? '-'),
+                                    'bl_no' => $so->bl_no ?: '-',
+                                    'order_date' => $so->order_date ? fmt_date($so->order_date) : '-',
+                                    'eta' => $so->vessel_eta ? fmt_date($so->vessel_eta) : '-',
+                                    'line' => strtoupper($line),
+                                    'total' => $subCount,
+                                    'out' => $outCount,
+                                    'pending' => $pendingCount,
+                                    'vehicles' => $vehDetails,
+                                ];
                             @endphp
                             <tr style="background:{{ $rowBg }};">
                                 <td style="border:1px solid #cbd5e1;font-weight:700;">{{ $so->order_no }}</td>
@@ -256,16 +311,75 @@
                                 <td style="border:1px solid #cbd5e1;">{{ $so->document_received_date ?: '-' }}</td>
                                 <td style="border:1px solid #cbd5e1;">{{ $so->vessel_eta ?: '-' }}</td>
                                 <td style="border:1px solid #cbd5e1;font-weight:600;">{{ implode(' / ', $remarks) }}</td>
-                                <td style="border:1px solid #cbd5e1;font-weight:700;">{{ strtoupper($tr->to_location ?? '-') }}</td>
+                                <td style="border:1px solid #cbd5e1;font-weight:700;">{{ strtoupper($firstTr->to_location ?? '-') }}</td>
+                                <td style="border:1px solid #cbd5e1;font-weight:700;white-space:nowrap;">
+                                    @if($isGreen)
+                                        <span class="badge badge-green">All Out ({{ $outCount }}/{{ $subCount }})</span>
+                                    @elseif($isOrange)
+                                        <span class="badge" style="background:#f97316;color:#fff;">{{ $outCount }}/{{ $subCount }} Out · {{ $pendingCount }} Pending</span>
+                                    @else
+                                        <span class="badge badge-red">0/{{ $subCount }} Out · {{ $pendingCount }} Pending</span>
+                                    @endif
+                                </td>
+                                <td class="no-print" style="border:1px solid #cbd5e1;text-align:center;">
+                                    <button type="button" class="btn btn-outline btn-sm" onclick='openSheetModal(@json($modalPayload))'>View Detail</button>
+                                </td>
                             </tr>
                         @empty
-                            <tr><td colspan="9" class="empty-row">Koi record nahi mila.</td></tr>
+                            <tr><td colspan="11" class="empty-row">Koi record nahi mila.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
                 </div>
             </div>
         </div>
+
+        <div id="sheet-detail-modal" class="no-print" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:9999;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this)this.style.display='none'">
+            <div style="background:#fff;border-radius:12px;width:100%;max-width:760px;max-height:90vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,0.25);">
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #e2e8f0;background:#f8fafc;">
+                    <strong id="sm-title" style="font-size:15px;color:#0f172a;">Job Order Details</strong>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('sheet-detail-modal').style.display='none'">&times; Close</button>
+                </div>
+                <div style="padding:16px 18px;">
+                    <div id="sm-meta" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px;font-size:12.5px;background:#f8fafc;padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;"></div>
+                    <table class="tbl" style="border:1px solid #cbd5e1;font-size:12.5px;">
+                        <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Container #</th>
+                            <th>Vehicle #</th>
+                            <th>Driver Phone</th>
+                            <th>Gate Out Date</th>
+                            <th>Status</th>
+                        </tr>
+                        </thead>
+                        <tbody id="sm-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <script>
+            function openSheetModal(data) {
+                document.getElementById('sm-title').textContent = data.order_no + ' — ' + data.customer + ' (' + data.out + '/' + data.total + ' Out, ' + data.pending + ' Pending)';
+                document.getElementById('sm-meta').innerHTML = `
+                    <div><small style="color:#64748b;display:block;">BL No.</small><strong>${data.bl_no}</strong></div>
+                    <div><small style="color:#64748b;display:block;">Order Date</small><strong>${data.order_date}</strong></div>
+                    <div><small style="color:#64748b;display:block;">Vessel ETA</small><strong>${data.eta}</strong></div>
+                    <div><small style="color:#64748b;display:block;">Shipping Line</small><strong>${data.line}</strong></div>
+                `;
+                document.getElementById('sm-tbody').innerHTML = data.vehicles.map((v, i) => `
+                    <tr>
+                        <td>${i + 1}</td>
+                        <td><strong>${v.container}</strong></td>
+                        <td>${v.vehicle}</td>
+                        <td>${v.phone}</td>
+                        <td class="nowrap">${v.date}</td>
+                        <td>${v.status === 'Gate Out' ? '<span class="badge badge-green">Gate Out</span>' : '<span class="badge badge-red">Pending</span>'}</td>
+                    </tr>
+                `).join('');
+                document.getElementById('sheet-detail-modal').style.display = 'flex';
+            }
+        </script>
     @endif
 
     {{-- ============ GATE OUT & PENDING ============ --}}
@@ -301,24 +415,22 @@
                             <th>BL / Container</th>
                             <th>Route / Port</th>
                             <th>Gate Out Date</th>
-                            <th class="text-end">Amount</th>
                             <th class="no-print">Action</th>
                         </tr>
                         </thead>
                         <tbody>
-                        @forelse($gatedOutOrders as $go)
-                            @php $tr = $go->transports->first(); @endphp
+                        @forelse($gatedOutOrders as $row)
+                            @php $go = $row->order; $tr = $row->transport; @endphp
                             <tr>
                                 <td><strong>{{ $go->customer->name ?? '-' }}</strong></td>
                                 <td>{{ $go->order_no }}</td>
-                                <td>{{ $go->bl_no ?: '-' }} / {{ $go->container_no ?: '-' }}</td>
+                                <td>{{ $go->bl_no ?: '-' }} / <strong>{{ $row->container_no }}</strong>@if($row->vehicle_no !== '-')<br><small style="color:#475569;">{{ $row->vehicle_no }}</small>@endif</td>
                                 <td>{{ $tr ? ($tr->from_location . ' → ' . $tr->to_location) : ($go->portEntries->first()->port_name ?? '-') }}</td>
-                                <td><span style="color:#059669;font-weight:700;">{{ $go->delivery_date ?: 'Completed' }}</span></td>
-                                <td class="text-end num">{{ pkr($go->total_amount ?? 0) }}</td>
+                                <td><span style="color:#059669;font-weight:700;">{{ $row->gate_out_date ? fmt_date($row->gate_out_date) : 'Completed' }}</span></td>
                                 <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('job-orders.show', $go) }}">View</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="empty-row">Abhi koi job gate out nahi hui.</td></tr>
+                            <tr><td colspan="6" class="empty-row">Abhi koi gari / container gate out nahi hui.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
@@ -338,13 +450,13 @@
                             <th>BL / Container</th>
                             <th>Order Date</th>
                             <th>Kahan Pending Hai (Pending Stages)</th>
-                            <th class="text-end">Amount</th>
                             <th class="no-print">Action</th>
                         </tr>
                         </thead>
                         <tbody>
-                        @forelse($remainingOrders as $ro)
+                        @forelse($remainingOrders as $row)
                             @php
+                                $ro = $row->order;
                                 $pendingAt = [];
                                 if (empty($ro->document_received_date)) $pendingAt[] = 'Doc Pending';
                                 if (($ro->release_order_status ?? 'pending') !== 'cleared') $pendingAt[] = 'RO Pending';
@@ -355,18 +467,17 @@
                             <tr>
                                 <td><strong>{{ $ro->customer->name ?? '-' }}</strong></td>
                                 <td>{{ $ro->order_no }}</td>
-                                <td>{{ $ro->bl_no ?: '-' }} / {{ $ro->container_no ?: '-' }}</td>
+                                <td>{{ $ro->bl_no ?: '-' }} / <strong>{{ $row->container_no }}</strong>@if($row->vehicle_no !== '-')<br><small style="color:#475569;">{{ $row->vehicle_no }}</small>@endif</td>
                                 <td>{{ $ro->order_date ?: '-' }}</td>
                                 <td>
                                     @foreach($pendingAt as $stage)
                                         <span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#fee2e2;color:#991b1b;font-size:11px;font-weight:600;margin:1px 2px;">{{ $stage }}</span>
                                     @endforeach
                                 </td>
-                                <td class="text-end num">{{ pkr($ro->total_amount ?? 0) }}</td>
                                 <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('job-orders.show', $ro) }}">View</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="empty-row">Tamam jobs gate out ho chuki hain!</td></tr>
+                            <tr><td colspan="6" class="empty-row">Tamam gariyan / containers gate out ho chuki hain!</td></tr>
                         @endforelse
                         </tbody>
                     </table>
@@ -677,40 +788,6 @@
             </div>
         </div>
 
-        @php
-            $byInvestor = $deposits->where('paid_by', 'investor')->whereNotNull('investor_id')->groupBy('investor_id');
-        @endphp
-        @if($byInvestor->count())
-            <div class="card" style="margin-bottom:16px">
-                <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'investors']) Investor wise Security Deposits</div></div>
-                <div class="card-body table-wrap">
-                    <table class="tbl">
-                        <thead>
-                        <tr>
-                            <th>Investor</th>
-                            <th class="text-center">Deposits</th>
-                            <th class="text-end">Total Paid</th>
-                            <th class="text-end">Commission</th>
-                            <th class="text-end">Refunded</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        @foreach($byInvestor as $group)
-                            @php $inv = $group->first()->investor; @endphp
-                            <tr>
-                                <td><a class="link" href="{{ route('investors.show', $inv) }}">{{ $inv->name ?? 'Investor' }}</a></td>
-                                <td class="text-center">{{ $group->count() }}</td>
-                                <td class="text-end num">{{ pkr($group->sum('deposit_amount')) }}</td>
-                                <td class="text-end num">{{ pkr($group->sum('investor_commission_amount')) }}</td>
-                                <td class="text-end num" style="color:#059669">{{ pkr($group->sum('refund_amount')) }}</td>
-                            </tr>
-                        @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        @endif
-
         <div class="card">
             <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'deposits']) Outstanding Deposits (Pending / Partial)</div></div>
             <div class="card-body p0">
@@ -721,11 +798,8 @@
                             <th>Deposit No.</th>
                             <th>Shipping Line</th>
                             <th>Container</th>
-                            <th>Customer</th>
                             <th class="text-end">Deposit</th>
                             <th>Deposit Date</th>
-                            <th>Empty Return</th>
-                            <th class="text-end">Outstanding</th>
                             <th>Status</th>
                             <th class="no-print">Invoice</th>
                         </tr>
@@ -736,16 +810,13 @@
                                 <td><a class="link" href="{{ route('deposits.show', $d) }}">{{ $d->deposit_no }}</a></td>
                                 <td>{{ $d->shippingLine->name ?? '-' }}</td>
                                 <td class="strong">{{ $d->container_no }}</td>
-                                <td>{{ $d->jobOrder->customer->name ?? '-' }}</td>
                                 <td class="text-end num">{{ pkr($d->deposit_amount) }}</td>
                                 <td class="nowrap">{{ fmt_date($d->deposit_date) }}</td>
-                                <td class="nowrap">{{ $d->empty_return_date ? fmt_date($d->empty_return_date) : '-' }}</td>
-                                <td class="text-end num strong v-red">{{ pkr($d->outstanding()) }}</td>
                                 <td>{!! status_badge($d->status) !!}</td>
                                 <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('deposits.print', $d) }}" target="_blank">@include('partials.icon', ['name' => 'print']) Invoice</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="9" class="empty-row">Zabardast! Koi deposit pending nahi hai.</td></tr>
+                            <tr><td colspan="7" class="empty-row">Zabardast! Koi deposit pending nahi hai.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
@@ -862,6 +933,7 @@
                         <thead>
                         <tr>
                             <th>Customer</th>
+                            <th>Job Order / BL No.</th>
                             <th>Company</th>
                             <th>Phone</th>
                             <th class="text-end">Billed</th>
@@ -875,6 +947,16 @@
                             @php $bal = (float) $c->billed - (float) $c->received; @endphp
                             <tr>
                                 <td><a class="link" href="{{ route('customers.show', $c) }}">{{ $c->name }}</a></td>
+                                <td>
+                                    @forelse($c->jobOrders as $jo)
+                                        <div style="font-size:12px;white-space:nowrap;">
+                                            <a class="link" href="{{ route('job-orders.show', $jo) }}"><strong>{{ $jo->order_no }}</strong></a>
+                                            @if($jo->bl_no) <span class="muted">· BL: {{ $jo->bl_no }}</span>@endif
+                                        </div>
+                                    @empty
+                                        <span class="muted">-</span>
+                                    @endforelse
+                                </td>
                                 <td>{{ $c->company ?: '-' }}</td>
                                 <td>{{ $c->phone ?: '-' }}</td>
                                 <td class="text-end num">{{ pkr($c->billed) }}</td>
@@ -883,7 +965,7 @@
                                 <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('reports', ['tab' => 'customers', 'customer_id' => $c->id]) }}">Ledger</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="empty-row">Koi customer nahi.</td></tr>
+                            <tr><td colspan="8" class="empty-row">Koi customer nahi.</td></tr>
                         @endforelse
                         </tbody>
                         @if($customers->count())
@@ -906,30 +988,34 @@
     {{-- ============ JOB ORDERS PROFIT / LOSS ============ --}}
     @if($tab === 'jobs')
         @php
-            $rRev = 0; $rRec = 0; $rTrans = 0; $rPort = 0; $rExp = 0; $rCost = 0; $rProfit = 0;
-            $jobRows = $orders->map(function ($o) use (&$rRev, &$rRec, &$rTrans, &$rPort, &$rExp, &$rCost, &$rProfit) {
+            $rRev = 0; $rRec = 0; $rTrans = 0; $rPort = 0; $rExp = 0; $rInsComm = 0; $rInvComm = 0; $rCost = 0; $rProfit = 0;
+            $jobRows = $orders->map(function ($o) use (&$rRev, &$rRec, &$rTrans, &$rPort, &$rExp, &$rInsComm, &$rInvComm, &$rCost, &$rProfit) {
                 $billGrand = (float) ($o->bill_data['grand_total'] ?? 0);
                 $billed = $billGrand > 0 ? $billGrand : (float) $o->total_amount;
                 $received = (float) $o->vouchers->where('type', 'receipt')->sum('amount');
                 $tCost = (float) $o->transports->where('status', '!=', 'cancelled')->sum(fn ($t) => (float) $t->fare_amount + (float) $t->diesel_amount + (float) $t->other_expense);
                 $pCost = (float) $o->portEntries->sum('charges');
                 $eCost = (float) $o->expenses->sum('amount');
-                $totalCost = $tCost + $pCost + $eCost;
+                $insComm = (float) ($o->insurance_commission_amount ?? 0);
+                $invComm = (float) $o->deposits->sum(fn ($d) => (float) ($d->investor_commission_amount ?? 0) > 0 ? (float) $d->investor_commission_amount : (float) ($d->investor_profit ?? 0));
+                $totalCost = $tCost + $pCost + $eCost + $insComm + $invComm;
                 $profit = $o->status === 'cancelled' ? 0 : ($billed - $totalCost);
                 if ($o->status !== 'cancelled') {
-                    $rRev += $billed; $rRec += $received; $rTrans += $tCost; $rPort += $pCost; $rExp += $eCost; $rCost += $totalCost; $rProfit += $profit;
+                    $rRev += $billed; $rRec += $received; $rTrans += $tCost; $rPort += $pCost; $rExp += $eCost; $rInsComm += $insComm; $rInvComm += $invComm; $rCost += $totalCost; $rProfit += $profit;
                 }
-                return compact('o', 'billed', 'received', 'tCost', 'pCost', 'eCost', 'totalCost', 'profit');
+                return compact('o', 'billed', 'received', 'tCost', 'pCost', 'eCost', 'insComm', 'invComm', 'totalCost', 'profit');
             });
         @endphp
         <div class="stat-row">
             <div class="stat"><div class="label">Total Party Billed</div><div class="value v-blue">{{ pkr($rRev) }}</div></div>
             <div class="stat"><div class="label">Total Received</div><div class="value v-green">{{ pkr($rRec) }}</div></div>
-            <div class="stat"><div class="label">Total Our Expenses / Cost</div><div class="value v-red">{{ pkr($rCost) }}</div></div>
+            <div class="stat"><div class="label">Insurance Comm.</div><div class="value v-red">{{ pkr($rInsComm) }}</div></div>
+            <div class="stat"><div class="label">Investor Comm.</div><div class="value v-gold">{{ pkr($rInvComm) }}</div></div>
+            <div class="stat"><div class="label">Total Cost</div><div class="value v-red">{{ pkr($rCost) }}</div></div>
             <div class="stat"><div class="label">Net Profit / Loss</div><div class="value {{ $rProfit < 0 ? 'v-red' : 'v-green' }}">{{ pkr($rProfit) }}</div></div>
         </div>
         <div class="card">
-            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'job']) Job Order wise Bill, Expenses &amp; Profit / Loss</div></div>
+            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'job']) Job Order wise Bill, Commissions, Expenses &amp; Profit / Loss</div></div>
             <div class="card-body p0">
                 <div class="table-wrap">
                     <table class="tbl">
@@ -942,6 +1028,8 @@
                             <th class="text-end">Transport</th>
                             <th class="text-end">Port</th>
                             <th class="text-end">Expenses</th>
+                            <th class="text-end">Ins. Comm.</th>
+                            <th class="text-end">Inv. Comm.</th>
                             <th class="text-end">Total Cost</th>
                             <th class="text-end">Profit / Loss</th>
                             <th>Status</th>
@@ -959,6 +1047,8 @@
                                 <td class="text-end num">{{ pkr($tCost) }}</td>
                                 <td class="text-end num">{{ pkr($pCost) }}</td>
                                 <td class="text-end num">{{ pkr($eCost) }}</td>
+                                <td class="text-end num v-red">{{ pkr($insComm) }}</td>
+                                <td class="text-end num v-gold">{{ pkr($invComm) }}</td>
                                 <td class="text-end num v-red">{{ pkr($totalCost) }}</td>
                                 <td class="text-end num strong {{ $profit < 0 ? 'v-red' : 'v-green' }}">{{ pkr($profit) }}</td>
                                 <td>
@@ -975,7 +1065,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="11" class="empty-row">Koi job order nahi.</td></tr>
+                            <tr><td colspan="13" class="empty-row">Koi job order nahi.</td></tr>
                         @endforelse
                         </tbody>
                         @if($jobRows->count())
@@ -987,6 +1077,8 @@
                                 <td class="text-end num">{{ pkr($rTrans) }}</td>
                                 <td class="text-end num">{{ pkr($rPort) }}</td>
                                 <td class="text-end num">{{ pkr($rExp) }}</td>
+                                <td class="text-end num v-red">{{ pkr($rInsComm) }}</td>
+                                <td class="text-end num v-gold">{{ pkr($rInvComm) }}</td>
                                 <td class="text-end num v-red">{{ pkr($rCost) }}</td>
                                 <td class="text-end num {{ $rProfit < 0 ? 'v-red' : 'v-green' }}">{{ pkr($rProfit) }}</td>
                                 <td colspan="2"></td>
@@ -1249,10 +1341,13 @@
     {{-- ============ INVESTORS ============ --}}
     @if($tab === 'investors')
         @php
-            $iInv = 0; $iProfit = 0; $iWith = 0;
+            $totInvCr = 0; $totInvDr = 0; $totCommEarned = 0; $totCommPaid = 0;
         @endphp
         <div class="card">
-            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'investors']) Investor Summary</div></div>
+            <div class="card-head">
+                <div class="card-title">@include('partials.icon', ['name' => 'investors']) Investors Report</div>
+                <div class="muted small">CR = Investment / Deposit · DR = Returned / Paid</div>
+            </div>
             <div class="card-body p0">
                 <div class="table-wrap">
                     <table class="tbl">
@@ -1260,31 +1355,33 @@
                         <tr>
                             <th>Investor</th>
                             <th>Phone</th>
-                            <th style="text-align:right">Invested</th>
-                            <th style="text-align:right">Commission Earned</th>
-                            <th style="text-align:right">Profit Paid</th>
-                            <th style="text-align:right">Withdrawn</th>
-                            <th style="text-align:right">Net Capital</th>
+                            <th class="text-end">Invested (CR)</th>
+                            <th class="text-end">Returned (DR)</th>
+                            <th class="text-end">Commission Earned</th>
+                            <th class="text-end">Commission Paid</th>
+                            <th class="text-end">Commission Payable</th>
                             <th class="no-print">Action</th>
                         </tr>
                         </thead>
                         <tbody>
                         @forelse($investors as $inv)
                             @php
-                                $invAmt = (float) $inv->transactions->where('type', 'investment')->sum('amount');
-                                $commAmt = (float) $investorDeposits->where('investor_id', $inv->id)->sum('investor_commission_amount');
-                                $prAmt = (float) $inv->transactions->where('type', 'profit')->sum('amount');
-                                $wdAmt = (float) $inv->transactions->where('type', 'withdrawal')->sum('amount');
-                                $iInv += $invAmt; $iProfit += $prAmt; $iWith += $wdAmt;
+                                $deps = $investorDeposits->where('investor_id', $inv->id);
+                                $invCr = (float) $deps->sum('deposit_amount') + (float) $inv->transactions->where('type', 'investment')->filter(fn ($t) => !str_contains((string) $t->notes, 'Security Deposit'))->sum('amount');
+                                $invDr = (float) $inv->transactions->where('type', 'withdrawal')->sum('amount');
+                                $commEarned = (float) $deps->sum(fn ($d) => (float) ($d->investor_commission_amount ?? 0) > 0 ? (float) $d->investor_commission_amount : (float) ($d->investor_profit ?? 0));
+                                $commPaid = (float) $inv->transactions->where('type', 'profit')->sum('amount');
+                                $commPayable = max(0.0, $commEarned - $commPaid);
+                                $totInvCr += $invCr; $totInvDr += $invDr; $totCommEarned += $commEarned; $totCommPaid += $commPaid;
                             @endphp
                             <tr>
-                                <td><a class="link" href="{{ route('investors.show', $inv) }}">{{ $inv->name }}</a></td>
+                                <td><a class="link" href="{{ route('investors.show', $inv) }}"><strong>{{ $inv->name }}</strong></a></td>
                                 <td>{{ $inv->phone ?: '-' }}</td>
-                                <td class="text-end num">{{ pkr($invAmt) }}</td>
-                                <td class="text-end num" style="color:#0f766e;font-weight:700;">{{ pkr($commAmt) }}</td>
-                                <td class="text-end num">{{ pkr($prAmt) }}</td>
-                                <td class="text-end num">{{ pkr($wdAmt) }}</td>
-                                <td class="text-end num strong">{{ pkr($invAmt - $wdAmt) }}</td>
+                                <td class="text-end num v-green">{{ pkr($invCr) }}</td>
+                                <td class="text-end num v-red">{{ pkr($invDr) }}</td>
+                                <td class="text-end num">{{ pkr($commEarned) }}</td>
+                                <td class="text-end num v-green">{{ pkr($commPaid) }}</td>
+                                <td class="text-end num {{ $commPayable > 0 ? 'v-red' : 'v-green' }}"><strong>{{ pkr($commPayable) }}</strong></td>
                                 <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('investors.show', $inv) }}">View Ledger</a></td>
                             </tr>
                         @empty
@@ -1294,12 +1391,12 @@
                         @if($investors->count())
                             <tfoot>
                             <tr>
-                                <td colspan="2">Total</td>
-                                <td class="text-end num">{{ pkr($iInv) }}</td>
-                                <td class="text-end num" style="color:#0f766e;font-weight:700;">{{ pkr($investorDeposits->sum('investor_commission_amount')) }}</td>
-                                <td class="text-end num">{{ pkr($iProfit) }}</td>
-                                <td class="text-end num">{{ pkr($iWith) }}</td>
-                                <td class="text-end num">{{ pkr($iInv - $iWith) }}</td>
+                                <td colspan="2" class="strong">Totals</td>
+                                <td class="text-end num strong v-green">{{ pkr($totInvCr) }}</td>
+                                <td class="text-end num strong v-red">{{ pkr($totInvDr) }}</td>
+                                <td class="text-end num strong">{{ pkr($totCommEarned) }}</td>
+                                <td class="text-end num strong v-green">{{ pkr($totCommPaid) }}</td>
+                                <td class="text-end num strong">{{ pkr(max(0.0, $totCommEarned - $totCommPaid)) }}</td>
                                 <td class="no-print"></td>
                             </tr>
                             </tfoot>
@@ -1308,109 +1405,6 @@
                 </div>
             </div>
         </div>
-
-        <div class="card" style="margin-top:16px">
-            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'deposits']) Investor Deposit &amp; Commission Breakdown (Finance Details)</div></div>
-            <div class="card-body p0">
-                <div class="table-wrap">
-                    <table class="tbl">
-                        <thead>
-                        <tr>
-                            <th>Deposit No.</th>
-                            <th>Investor</th>
-                            <th>Job Order</th>
-                            <th>Shipping Line</th>
-                            <th>Deposit Date</th>
-                            <th style="text-align:right">Invested (Deposit)</th>
-                            <th style="text-align:center">Commission %</th>
-                            <th style="text-align:right">Commission (PKR)</th>
-                            <th>Collected By</th>
-                            <th>Status</th>
-                            <th class="no-print">Action</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        @forelse($investorDeposits as $dep)
-                            <tr>
-                                <td><a class="link" href="{{ route('deposits.show', $dep) }}">{{ $dep->deposit_no }}</a></td>
-                                <td>{{ $dep->investor->name ?? '-' }}</td>
-                                <td>
-                                    @if($dep->jobOrder)
-                                        <a class="link" href="{{ route('job-orders.show', $dep->jobOrder) }}">{{ $dep->jobOrder->order_no }}</a>
-                                    @else
-                                        -
-                                    @endif
-                                </td>
-                                <td>{{ $dep->shippingLine->name ?? '-' }}</td>
-                                <td>{{ fmt_date($dep->deposit_date) }}</td>
-                                <td class="text-end num">{{ pkr($dep->deposit_amount) }}</td>
-                                <td class="text-center">{{ number_format((float) $dep->investor_commission_pct, 2) }}%</td>
-                                <td class="text-end num" style="color:#0f766e;font-weight:700;">{{ pkr($dep->investor_commission_amount) }}</td>
-                                <td>{{ ($dep->refund_collected_by ?? 'office') === 'self_investor' ? 'Self Investor' : 'Office' }}</td>
-                                <td>{!! status_badge($dep->status) !!}</td>
-                                <td class="no-print" style="display:flex;gap:6px;">
-                                    <a class="btn btn-outline btn-sm" href="{{ route('deposits.show', $dep) }}">View</a>
-                                    <a class="btn btn-outline btn-sm" href="{{ route('deposits.print', $dep) }}" target="_blank">Invoice</a>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="11" class="empty-row">Koi investor deposit record nahi mila.</td></tr>
-                        @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-            <div class="card" style="margin-top:16px">
-                <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'money']) All Investor Transactions Ledger</div></div>
-                <div class="card-body p0">
-                    <div class="table-wrap">
-                        <table class="tbl">
-                            <thead>
-                            <tr>
-                                <th>Date</th>
-                                <th>Doc No.</th>
-                                <th>Investor</th>
-                                <th>Type</th>
-                                <th>Method</th>
-                                <th>Notes / Reference</th>
-                                <th class="text-end">Investment (+)</th>
-                                <th class="text-end">Profit Paid</th>
-                                <th class="text-end">Withdrawn (-)</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            @php $itList = $investorTransactions ?? collect(); @endphp
-                            @forelse($itList as $it)
-                                <tr>
-                                    <td class="nowrap">{{ fmt_date($it->txn_date) }}</td>
-                                    <td class="strong">TXN-{{ $it->id }}</td>
-                                    <td><a class="link" href="{{ route('investors.show', $it->investor_id) }}">{{ $it->investor->name ?? '-' }}</a></td>
-                                    <td><span class="badge {{ $it->type === 'investment' ? 'badge-green' : ($it->type === 'profit' ? 'badge-gold' : 'badge-red') }}">{{ ucfirst($it->type) }}</span></td>
-                                    <td>{{ $it->method ?: '-' }}</td>
-                                    <td>{{ $it->notes ?: '-' }}</td>
-                                    <td class="text-end num v-green">{{ $it->type === 'investment' ? pkr($it->amount) : '-' }}</td>
-                                    <td class="text-end num v-gold">{{ $it->type === 'profit' ? pkr($it->amount) : '-' }}</td>
-                                    <td class="text-end num v-red">{{ $it->type === 'withdrawal' ? pkr($it->amount) : '-' }}</td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="9" class="empty-row">Koi investor transaction nahi mili.</td></tr>
-                            @endforelse
-                            </tbody>
-                            @if($itList->count())
-                                <tfoot>
-                                <tr>
-                                    <td colspan="6" class="text-end strong">Totals</td>
-                                    <td class="text-end num v-green">{{ pkr($itList->where('type', 'investment')->sum('amount')) }}</td>
-                                    <td class="text-end num v-gold">{{ pkr($itList->where('type', 'profit')->sum('amount')) }}</td>
-                                    <td class="text-end num v-red">{{ pkr($itList->where('type', 'withdrawal')->sum('amount')) }}</td>
-                                </tr>
-                                </tfoot>
-                            @endif
-                        </table>
-                    </div>
-                </div>
-            </div>
     @endif
 
     {{-- ============ DO & CLEARANCE ============ --}}

@@ -285,7 +285,7 @@
 
             function recalc() {
                 let sum = 0;
-                document.querySelectorAll('.bill-calc').forEach(i => sum += parseFloat(i.value || 0));
+                document.querySelectorAll('.bill-calc').forEach(i => sum += parseFloat(String(i.value || '0').replace(/,/g, '')) || 0);
                 totalEl.textContent = sum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                 const actualCost = {{ (float) $actualJobCost }};
                 const pnlBill = document.getElementById('pnl-bill-total');

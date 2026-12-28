@@ -97,7 +97,32 @@
     </div>
 
     {{-- KPI cards --}}
+    @php
+        $dashAccounts = \App\Models\Account::where('is_active', true)->get();
+        $dashCash = (float) $dashAccounts->filter(fn ($a) => strtolower($a->type ?? '') === 'cash' || stripos($a->title ?? '', 'cash') !== false)->sum('opening_balance');
+        $dashBank = (float) $dashAccounts->filter(fn ($a) => strtolower($a->type ?? '') === 'bank' || stripos($a->title ?? '', 'bank') !== false)->sum('opening_balance');
+    @endphp
     <div class="kpi-grid">
+        <a href="{{ route('accounts.index') }}" class="kpi-card" style="text-decoration:none;color:inherit;">
+            <div class="kpi-icon bg-green">@include('partials.icon', ['name' => 'wallet'])</div>
+            <div class="kpi-info">
+                <div class="label">Cash Account</div>
+                <div class="value-row">
+                    <span class="value">{{ pkr($dashCash) }}</span>
+                    <span class="delta neutral">View History →</span>
+                </div>
+            </div>
+        </a>
+        <a href="{{ route('accounts.index') }}" class="kpi-card" style="text-decoration:none;color:inherit;">
+            <div class="kpi-icon bg-blue">@include('partials.icon', ['name' => 'chart'])</div>
+            <div class="kpi-info">
+                <div class="label">Bank Account</div>
+                <div class="value-row">
+                    <span class="value">{{ pkr($dashBank) }}</span>
+                    <span class="delta neutral">View History →</span>
+                </div>
+            </div>
+        </a>
         <div class="kpi-card">
             <div class="kpi-icon bg-blue">@include('partials.icon', ['name' => 'job'])</div>
             <div class="kpi-info">

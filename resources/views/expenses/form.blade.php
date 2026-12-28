@@ -188,7 +188,7 @@
                 function calcTotals() {
                     let sum = 0;
                     tbody.querySelectorAll('.exp-amt').forEach(inp => {
-                        sum += parseFloat(inp.value || 0) || 0;
+                        sum += parseFloat(String(inp.value || '0').replace(/,/g, '')) || 0;
                     });
                     footTotal.textContent = fmt(sum);
                     statTotal.textContent = fmt(sum);

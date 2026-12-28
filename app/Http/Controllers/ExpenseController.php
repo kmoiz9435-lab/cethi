@@ -63,7 +63,7 @@ class ExpenseController extends Controller
                 ->map(fn ($r) => [
                     'category' => trim((string) ($r['category'] ?? '')),
                     'description' => trim((string) ($r['description'] ?? '')),
-                    'amount' => (float) ($r['amount'] ?? 0),
+                    'amount' => (float) str_replace(',', '', (string) ($r['amount'] ?? 0)),
                 ])
                 ->filter(fn ($r) => $r['category'] !== '' && $r['amount'] > 0)
                 ->values();
@@ -136,6 +136,51 @@ class ExpenseController extends Controller
         log_activity('expense', "Expense {$expense->expense_no} of " . pkr($expense->amount) . " recorded ({$expense->category})");
 
         return redirect()->route('expenses.index')->with('success', "Expense {$expense->expense_no} record ho gaya.");
+    }
+
+    public function batchEdit(Request $request)
+    {
+        $ids = array_filter(explode(',', (string) $request->query('ids', '')));
+        $query = Expense::orderBy('id');
+        if (! empty($ids)) {
+            $query->whereIn('id', $ids);
+        } elseif ($request->filled('expense_date')) {
+            $query->whereDate('expense_date', $request->query('expense_date'));
+        }
+        $items = $query->get();
+
+        return view('expenses.batch_edit', array_merge(compact('items'), $this->formData(new Expense())));
+    }
+
+    public function batchUpdate(Request $request)
+    {
+        $rows = $request->input('items', []);
+        $updated = 0;
+        foreach ($rows as $row) {
+            if (empty($row['id'])) {
+                continue;
+            }
+            $expense = Expense::find($row['id']);
+            if (! $expense) {
+                continue;
+            }
+            $amount = (float) str_replace(',', '', (string) ($row['amount'] ?? 0));
+            if ($amount <= 0) {
+                continue;
+            }
+            $expense->update([
+                'category' => trim((string) ($row['category'] ?? $expense->category)),
+                'description' => trim((string) ($row['description'] ?? '')),
+                'amount' => $amount,
+                'expense_date' => $row['expense_date'] ?? $expense->expense_date,
+                'job_order_id' => ! empty($row['job_order_id']) ? $row['job_order_id'] : null,
+                'staff_id' => ! empty($row['staff_id']) ? $row['staff_id'] : null,
+                'payment_method' => $row['payment_method'] ?? $expense->payment_method,
+            ]);
+            $updated++;
+        }
+
+        return redirect()->route('expenses.index')->with('success', "{$updated} expense row(s) update ho gayin.");
     }
 
     public function edit(Expense $expense)
@@ -222,6 +267,10 @@ class ExpenseController extends Controller
 
     private function validated(Request $request): array
     {
+        if ($request->has('amount') && is_string($request->input('amount'))) {
+            $request->merge(['amount' => str_replace(',', '', trim($request->input('amount')))]);
+        }
+
         return $request->validate([
             'category' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:255'],

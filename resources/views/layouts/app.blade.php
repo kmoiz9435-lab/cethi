@@ -391,6 +391,56 @@
     </div>
 </div>
 
+<style>
+    input[type=number]::-webkit-outer-spin-button,
+    input[type=number]::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+    input[type=number] {
+        -moz-appearance: textfield;
+        appearance: textfield;
+    }
+</style>
+<script>
+    (function () {
+        function formatWithCommas(val) {
+            if (val === '' || val === null || val === undefined) return '';
+            let clean = String(val).replace(/[^0-9.]/g, '');
+            const parts = clean.split('.');
+            parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+            if (parts.length > 2) return parts[0] + '.' + parts.slice(1).join('');
+            return parts.join('.');
+        }
+
+        function initNumericInputs() {
+            document.querySelectorAll('form input[type="number"]').forEach(function (el) {
+                if (el.dataset.noComma !== undefined) return;
+                const name = (el.getAttribute('name') || '').toLowerCase();
+                if (name.includes('percent') || name.includes('pct') || name.includes('day') || name === 'qty' || name === 'quantity') return;
+                el.setAttribute('type', 'text');
+                el.setAttribute('inputmode', 'decimal');
+                el.dataset.commaNum = '1';
+                if (el.value !== '') el.value = formatWithCommas(el.value);
+                el.addEventListener('input', function () {
+                    const start = el.selectionStart || 0;
+                    const beforeLen = el.value.length;
+                    el.value = formatWithCommas(el.value);
+                    const diff = el.value.length - beforeLen;
+                    try { el.setSelectionRange(start + diff, start + diff); } catch (e) {}
+                });
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', initNumericInputs);
+        document.addEventListener('submit', function (e) {
+            if (!e.target || e.target.tagName !== 'FORM') return;
+            e.target.querySelectorAll('input[data-comma-num="1"]').forEach(function (el) {
+                el.value = el.value.replace(/,/g, '');
+            });
+        }, true);
+    })();
+</script>
 <script src="{{ asset('assets/js/app.js') }}?v=3"></script>
 @stack('scripts')
 </body>
