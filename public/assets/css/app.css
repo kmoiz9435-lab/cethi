@@ -628,7 +628,7 @@ p { margin: 0; }
 .v-purple { color: #6d28d9; }
 
 /* ---------- Tables ---------- */
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow: auto; max-height: 75vh; }
 .card-body.p0 > .table-wrap { padding: 0 12px; }
 table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
 table.tbl thead th {
