@@ -51,11 +51,7 @@
                         </label>
                         <label class="dir-option">
                             <input type="radio" name="type" value="journal" @checked(old('type', $voucher->type) === 'journal')>
-                            <span>Journal <small>(adjustment)</small></span>
-                        </label>
-                        <label class="dir-option">
-                            <input type="radio" name="type" value="journal" @checked(false) onclick="document.getElementById('accountLabel').textContent='From (Cash / Bank / Source)';">
-                            <span>Transfer <small>(Party to Party / Cash ↔ Bank)</small></span>
+                            <span>Journal <small>(Party to Party / Cash ↔ Bank / adjustment)</small></span>
                         </label>
                     </div>
                 </div>
