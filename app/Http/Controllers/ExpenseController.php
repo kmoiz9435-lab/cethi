@@ -75,11 +75,12 @@ class ExpenseController extends Controller
 
             $totalAmt = (float) $rows->sum('amount');
 
+            $sharedExpenseNo = next_number(Expense::class, 'expense_no', 'EX');
             $createdCount = 0;
             foreach ($rows as $row) {
                 $desc = $row['description'];
                 $expense = Expense::create([
-                    'expense_no' => next_number(Expense::class, 'expense_no', 'EX'),
+                    'expense_no' => $sharedExpenseNo,
                     'category' => $row['category'],
                     'description' => $desc !== '' ? $desc : null,
                     'amount' => $row['amount'],
@@ -89,11 +90,11 @@ class ExpenseController extends Controller
                     'payment_method' => 'Staff Cash',
                     'created_by' => auth()->id(),
                 ]);
-                log_activity('expense', "Expense {$expense->expense_no} of " . pkr($expense->amount) . " recorded ({$expense->category})");
                 $createdCount++;
             }
+            log_activity('expense', "Expense Voucher {$sharedExpenseNo} ({$createdCount} rows) of " . pkr($totalAmt) . " recorded");
 
-            return redirect()->route('expenses.index')->with('success', "{$createdCount} expense entry(ies) total " . pkr($totalAmt) . " save ho gayi.");
+            return redirect()->route('expenses.index')->with('success', "Expense Voucher {$sharedExpenseNo} ({$createdCount} rows, total " . pkr($totalAmt) . ") save ho gaya.");
         }
 
         $data = $this->validated($request);
@@ -153,6 +154,11 @@ class ExpenseController extends Controller
 
     public function edit(Expense $expense)
     {
+        $sameNoIds = Expense::where('expense_no', $expense->expense_no)->orderBy('id')->pluck('id');
+        if ($sameNoIds->count() > 1) {
+            return redirect()->route('expenses.batch-edit', ['ids' => $sameNoIds->implode(',')]);
+        }
+
         return view('expenses.form', $this->formData($expense));
     }
 

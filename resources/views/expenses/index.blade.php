@@ -62,6 +62,7 @@
                         <th>Date</th>
                         <th>Category</th>
                         <th>Description</th>
+                        <th>Staff</th>
                         <th>Job Order</th>
                         <th>Vehicle</th>
                         <th>Method</th>
@@ -77,6 +78,13 @@
                             <td class="nowrap">{{ fmt_date($exp->expense_date) }}</td>
                             <td><span class="badge badge-planned">{{ $exp->category }}</span></td>
                             <td>{{ $exp->description ?: '-' }}</td>
+                            <td class="nowrap">
+                                @if($exp->staff)
+                                    <a class="link" href="{{ route('staff.portal', ['staff_id' => $exp->staff->id]) }}">{{ $exp->staff->name }}</a>
+                                @else
+                                    <span class="muted">Office</span>
+                                @endif
+                            </td>
                             <td>
                                 @if($exp->jobOrder)
                                     <a class="link" href="{{ route('job-orders.show', $exp->jobOrder) }}">{{ $exp->jobOrder->order_no }}</a>
@@ -103,7 +111,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="10" class="empty-row">Koi expense record nahi mila.</td></tr>
+                        <tr><td colspan="11" class="empty-row">Koi expense record nahi mila.</td></tr>
                     @endforelse
                     </tbody>
                 </table>
