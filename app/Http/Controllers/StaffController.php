@@ -117,17 +117,63 @@ class StaffController extends Controller
 
     public function edit(Staff $staff)
     {
-        return view('staff.form', ['member' => $staff]);
+        $staff->load(['payments' => fn ($q) => $q->orderByDesc('pay_date')->orderByDesc('id')]);
+        $voucherNos = $staff->payments->map(function ($p) {
+            if (preg_match('/Voucher\s+([A-Z0-9-]+)/i', (string) $p->notes, $m)) {
+                return $m[1];
+            }
+            return null;
+        })->filter()->unique()->values();
+        $linkedVouchers = $voucherNos->isNotEmpty()
+            ? \App\Models\Voucher::whereIn('voucher_no', $voucherNos)->get()->keyBy('voucher_no')
+            : collect();
+
+        return view('staff.form', ['member' => $staff, 'linkedVouchers' => $linkedVouchers]);
     }
 
     public function update(Request $request, Staff $staff)
     {
         $data = $this->validated($request);
         $data['is_active'] = $request->boolean('is_active');
+
+        $payInput = $request->validate([
+            'payments' => ['nullable', 'array'],
+            'payments.*.amount' => ['required', 'numeric', 'min:0'],
+            'payments.*.pay_date' => ['nullable', 'date'],
+            'payments.*.notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
         $staff->update($data);
+
+        foreach ($payInput['payments'] ?? [] as $payId => $row) {
+            $payment = $staff->payments()->whereKey($payId)->first();
+            if (! $payment) {
+                continue;
+            }
+            $newAmount = round((float) $row['amount'], 2);
+            $newDate = ! empty($row['pay_date']) ? $row['pay_date'] : $payment->pay_date;
+            $newNotes = $row['notes'] ?? $payment->notes;
+
+            $payment->update([
+                'amount' => $newAmount,
+                'pay_date' => $newDate,
+                'notes' => $newNotes,
+            ]);
+
+            if (preg_match('/Voucher\s+([A-Z0-9-]+)/i', (string) $payment->notes, $m)) {
+                $voucher = \App\Models\Voucher::where('voucher_no', $m[1])->first();
+                if ($voucher) {
+                    $voucher->update([
+                        'amount' => $newAmount,
+                        'voucher_date' => $newDate,
+                    ]);
+                }
+            }
+        }
+
         log_activity('staff', "Staff member {$staff->name} updated");
 
-        return redirect()->route('staff.show', $staff)->with('success', 'Staff member update ho gaya.');
+        return redirect()->route('staff.show', $staff)->with('success', 'Staff member aur linked vouchers/payments update ho gaye.');
     }
 
     public function destroy(Staff $staff)

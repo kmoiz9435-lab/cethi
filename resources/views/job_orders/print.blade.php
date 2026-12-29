@@ -308,12 +308,12 @@
                 <span class="lbl">ETA Dt</span><span class="val short">{{ $order->vessel_eta ? fmt_date($order->vessel_eta) : '' }}</span>
             </div>
             <div class="f">
-                <span class="lbl">IGM#</span><span class="val"></span>
-                <span class="lbl">Dt</span><span class="val short"></span>
+                <span class="lbl">IGM#</span><span class="val">{{ $order->igm_no ?: '' }}</span>
+                <span class="lbl">Dt</span><span class="val short">{{ $order->release_order_date ? fmt_date($order->release_order_date) : '' }}</span>
             </div>
             <div class="f">
-                <span class="lbl">Index #</span><span class="val"></span>
-                <span class="lbl">Arrival</span><span class="val short"></span>
+                <span class="lbl">Index #</span><span class="val">{{ $order->index_no ?: '' }}</span>
+                <span class="lbl">Arrival</span><span class="val short">{{ $order->vessel_eta ? fmt_date($order->vessel_eta) : '' }}</span>
             </div>
             <div class="f">
                 <span class="lbl">ATTI No</span><span class="val">{{ $order->gd_no ?: '' }}</span>
@@ -360,6 +360,7 @@
                         $drv = trim($drvName . ($rowTr->driver_phone ? ' / ' . $rowTr->driver_phone : ''));
                     }
                     $cyDate = $rowTr?->trip_date ? fmt_date($rowTr->trip_date) : '';
+                    $rDate = $dep?->empty_return_date ? fmt_date($dep->empty_return_date) : ($order->return_date ? fmt_date($order->return_date) : '');
                 @endphp
                 <tr>
                     <td class="idx">{{ $i + 1 }}</td>
@@ -367,7 +368,7 @@
                     <td>{{ $veh }}</td>
                     <td>{{ $drv }}</td>
                     <td>{{ $cyDate }}</td>
-                    <td></td>
+                    <td>{{ $rDate }}</td>
                 </tr>
             @endfor
         </tbody>

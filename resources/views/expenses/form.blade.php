@@ -195,7 +195,7 @@
                         statAvail.textContent = fmt(bal);
                         statRem.textContent = fmt(rem);
                         statRem.className = 'value ' + (rem < 0 ? 'v-red' : 'v-green');
-                        saveBtn.disabled = rem < -0.009;
+                        saveBtn.disabled = false;
                     } else {
                         statAvail.textContent = 'Office';
                         statRem.textContent = '-';

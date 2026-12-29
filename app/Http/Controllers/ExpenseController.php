@@ -75,20 +75,6 @@ class ExpenseController extends Controller
 
             $totalAmt = (float) $rows->sum('amount');
 
-            if (! empty($header['staff_id'])) {
-                $staff = \App\Models\Staff::find($header['staff_id']);
-                if ($staff) {
-                    $given = (float) $staff->payments()->whereIn('type', ['daily', 'advance'])->sum('amount');
-                    $spent = (float) $staff->expenses()->sum('amount');
-                    $available = $given - $spent;
-                    if ($totalAmt > $available + 0.009) {
-                        return back()->withInput()->withErrors([
-                            'amount' => "{$staff->name} ke paas sirf " . pkr(max(0, $available)) . " balance hai. Total (" . pkr($totalAmt) . ") zyada hai.",
-                        ]);
-                    }
-                }
-            }
-
             $createdCount = 0;
             foreach ($rows as $row) {
                 $desc = $row['description'];
@@ -112,19 +98,6 @@ class ExpenseController extends Controller
 
         $data = $this->validated($request);
         $data['payment_method'] = $data['payment_method'] ?: 'Staff Cash';
-        if (! empty($data['staff_id'])) {
-            $staff = \App\Models\Staff::find($data['staff_id']);
-            if ($staff) {
-                $given = (float) $staff->payments()->whereIn('type', ['daily', 'advance'])->sum('amount');
-                $spent = (float) $staff->expenses()->sum('amount');
-                $available = $given - $spent;
-                if ((float) $data['amount'] > $available + 0.009) {
-                    return back()->withInput()->withErrors([
-                        'amount' => "{$staff->name} ke paas sirf " . pkr(max(0, $available)) . " balance hai. Is se zyada expense nahi ho sakta.",
-                    ]);
-                }
-            }
-        }
         $data['expense_no'] = next_number(Expense::class, 'expense_no', 'EX');
         $data['created_by'] = auth()->id();
         $expense = Expense::create($data);
@@ -186,19 +159,6 @@ class ExpenseController extends Controller
     public function update(Request $request, Expense $expense)
     {
         $data = $this->validated($request);
-        if (! empty($data['staff_id'])) {
-            $staff = \App\Models\Staff::find($data['staff_id']);
-            if ($staff) {
-                $given = (float) $staff->payments()->whereIn('type', ['daily', 'advance'])->sum('amount');
-                $spent = (float) $staff->expenses()->where('id', '!=', $expense->id)->sum('amount');
-                $available = $given - $spent;
-                if ((float) $data['amount'] > $available + 0.009) {
-                    return back()->withInput()->withErrors([
-                        'amount' => "{$staff->name} ke paas sirf " . pkr(max(0, $available)) . " balance hai. Is se zyada expense nahi ho sakta.",
-                    ]);
-                }
-            }
-        }
         $expense->update($data);
         log_activity('expense', "Expense {$expense->expense_no} updated");
 

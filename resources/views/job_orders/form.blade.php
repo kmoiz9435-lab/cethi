@@ -660,12 +660,12 @@
                                         <span class="fv-lbl">ETA Dt</span><span class="fv-val short" id="fv_eta">{{ $order->vessel_eta ? fmt_date($order->vessel_eta) : '' }}</span>
                                     </div>
                                     <div class="fv-f">
-                                        <span class="fv-lbl">IGM#</span><span class="fv-val"></span>
-                                        <span class="fv-lbl">Dt</span><span class="fv-val short"></span>
+                                        <span class="fv-lbl">IGM#</span><span class="fv-val" id="fv_igm_no">{{ $order->igm_no ?: '' }}</span>
+                                        <span class="fv-lbl">Dt</span><span class="fv-val short" id="fv_igm_dt">{{ $order->release_order_date ? fmt_date($order->release_order_date) : '' }}</span>
                                     </div>
                                     <div class="fv-f">
-                                        <span class="fv-lbl">Index #</span><span class="fv-val"></span>
-                                        <span class="fv-lbl">Arrival</span><span class="fv-val short"></span>
+                                        <span class="fv-lbl">Index #</span><span class="fv-val" id="fv_index_no">{{ $order->index_no ?: '' }}</span>
+                                        <span class="fv-lbl">Arrival</span><span class="fv-val short" id="fv_arrival">{{ $order->vessel_eta ? fmt_date($order->vessel_eta) : '' }}</span>
                                     </div>
                                     <div class="fv-f">
                                         <span class="fv-lbl">ATTI No</span><span class="fv-val" id="fv_gd_no">{{ $order->gd_no ?: '' }}</span>
@@ -711,6 +711,7 @@
                                                 $drv = trim($drvName . ($rowTr->driver_phone ? ' / ' . $rowTr->driver_phone : ''));
                                             }
                                             $cyDate = $rowTr?->trip_date ? fmt_date($rowTr->trip_date) : '';
+                                            $rDate = $fvDep?->empty_return_date ? fmt_date($fvDep->empty_return_date) : ($order->return_date ? fmt_date($order->return_date) : '');
                                         @endphp
                                         <tr>
                                             <td class="idx">{{ $i + 1 }}</td>
@@ -718,7 +719,7 @@
                                             <td>{{ $veh }}</td>
                                             <td>{{ $drv }}</td>
                                             <td>{{ $cyDate }}</td>
-                                            <td></td>
+                                            <td>{{ $rDate }}</td>
                                         </tr>
                                     @endfor
                                 </tbody>
@@ -805,7 +806,13 @@
                             if (val('shipline_free_days')) set('fv_free_days', val('shipline_free_days'));
                             if (val('transport_name')) set('fv_carrier', val('transport_name'));
                             if (val('vessel_name')) set('fv_vessel', val('vessel_name'));
-                            if (val('vessel_eta')) set('fv_eta', fmtD(val('vessel_eta')));
+                            if (val('vessel_eta')) {
+                                set('fv_eta', fmtD(val('vessel_eta')));
+                                set('fv_arrival', fmtD(val('vessel_eta')));
+                            }
+                            if (val('igm_no')) set('fv_igm_no', val('igm_no'));
+                            if (val('release_order_date')) set('fv_igm_dt', fmtD(val('release_order_date')));
+                            if (val('index_no')) set('fv_index_no', val('index_no'));
                             if (val('gd_no')) set('fv_gd_no', val('gd_no'));
                             if (val('gd_date')) set('fv_gd_dt', fmtD(val('gd_date')));
                             if (val('insurance_company')) set('fv_ins_co', val('insurance_company'));
@@ -835,6 +842,7 @@
                         document.querySelectorAll('.stage-next, [data-next-stage]').forEach(btn => {
                             btn.addEventListener('click', () => setTimeout(refreshFinalSummary, 50));
                         });
+                        document.addEventListener('DOMContentLoaded', refreshFinalSummary);
                     </script>
                 </div>
 

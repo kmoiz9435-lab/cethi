@@ -13,11 +13,12 @@
         </div>
     </div>
 
-    <div class="card">
-        <div class="card-body">
-            <form method="POST" action="{{ $member->exists ? route('staff.update', $member) : route('staff.store') }}">
-                @csrf
-                @if($member->exists) @method('PUT') @endif
+    <form method="POST" action="{{ $member->exists ? route('staff.update', $member) : route('staff.store') }}">
+        @csrf
+        @if($member->exists) @method('PUT') @endif
+
+        <div class="card" style="margin-bottom:16px">
+            <div class="card-body">
                 <div class="form-grid">
                     <div class="field">
                         <label for="name">Full Name <span class="req">*</span></label>
@@ -57,11 +58,62 @@
                         </label>
                     </div>
                 </div>
-                <div class="form-actions">
-                    <a href="{{ $member->exists ? route('staff.show', $member) : route('staff.index') }}" class="btn btn-outline">Cancel</a>
-                    <button type="submit" class="btn btn-primary">{{ $member->exists ? 'Update Staff Member' : 'Save Staff Member' }}</button>
-                </div>
-            </form>
+                @if(! $member->exists)
+                    <div class="form-actions">
+                        <a href="{{ route('staff.index') }}" class="btn btn-outline">Cancel</a>
+                        <button type="submit" class="btn btn-primary">Save Staff Member</button>
+                    </div>
+                @endif
+            </div>
         </div>
-    </div>
+
+        @if($member->exists)
+            @foreach($member->payments as $pay)
+                @php
+                    $vMatch = null;
+                    if (preg_match('/Voucher\s+([A-Z0-9-]+)/i', (string) $pay->notes, $vm)) {
+                        $vMatch = ($linkedVouchers ?? collect())->get($vm[1]);
+                    }
+                @endphp
+                <div class="card" style="margin-bottom:16px">
+                    <div class="card-head">
+                        <div class="card-title">
+                            {{ ucfirst($pay->type) }} Payment
+                            @if($vMatch)
+                                <span class="badge badge-blue" style="margin-left:6px;">{{ $vMatch->voucher_no }}</span>
+                            @endif
+                        </div>
+                        @if($vMatch)
+                            <a href="{{ route('vouchers.edit', $vMatch) }}" class="btn btn-outline btn-sm">Open Voucher</a>
+                        @endif
+                    </div>
+                    <div class="card-body">
+                        <div class="form-grid">
+                            <div class="field">
+                                <label for="pay_amount_{{ $pay->id }}">Amount (PKR) <span class="req">*</span></label>
+                                <input type="number" step="0.01" min="0" id="pay_amount_{{ $pay->id }}" name="payments[{{ $pay->id }}][amount]" value="{{ old("payments.{$pay->id}.amount", $pay->amount) }}" required>
+                            </div>
+                            <div class="field">
+                                <label for="pay_date_{{ $pay->id }}">Date</label>
+                                <input type="date" id="pay_date_{{ $pay->id }}" name="payments[{{ $pay->id }}][pay_date]" value="{{ old("payments.{$pay->id}.pay_date", $pay->pay_date ? \Illuminate\Support\Carbon::parse($pay->pay_date)->toDateString() : '') }}">
+                            </div>
+                            <div class="field col-2">
+                                <label for="pay_notes_{{ $pay->id }}">Notes / Voucher Ref</label>
+                                <input type="text" id="pay_notes_{{ $pay->id }}" name="payments[{{ $pay->id }}][notes]" value="{{ old("payments.{$pay->id}.notes", $pay->notes) }}">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endforeach
+
+            <div class="card">
+                <div class="card-body">
+                    <div class="form-actions" style="margin-top:0">
+                        <a href="{{ route('staff.show', $member) }}" class="btn btn-outline">Cancel</a>
+                        <button type="submit" class="btn btn-primary">Update Staff Member</button>
+                    </div>
+                </div>
+            </div>
+        @endif
+    </form>
 @endsection
