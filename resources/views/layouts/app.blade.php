@@ -245,6 +245,19 @@
         </div>
 
         <div class="nav-dropdown">
+            <a class="top-nav-link {{ request()->routeIs('ledgers') ? 'active' : '' }}" href="{{ route('ledgers') }}">
+                @include('partials.icon', ['name' => 'chart']) Ledgers &#9662;
+            </a>
+            <div class="nav-dropdown-menu">
+                <a class="nav-dropdown-item {{ request()->routeIs('ledgers') && request('tab', 'transport') === 'transport' ? 'active' : '' }}" href="{{ route('ledgers', ['tab' => 'transport']) }}">Transport Ledger</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('ledgers') && request('tab') === 'investors' ? 'active' : '' }}" href="{{ route('ledgers', ['tab' => 'investors']) }}">Investor Ledger</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('ledgers') && request('tab') === 'insurance' ? 'active' : '' }}" href="{{ route('ledgers', ['tab' => 'insurance']) }}">Insurance Ledger</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('ledgers') && request('tab') === 'customers' ? 'active' : '' }}" href="{{ route('ledgers', ['tab' => 'customers']) }}">Customer Ledger</a>
+                <a class="nav-dropdown-item {{ request()->routeIs('ledgers') && request('tab') === 'shipping_lines' ? 'active' : '' }}" href="{{ route('ledgers', ['tab' => 'shipping_lines']) }}">Shipping Lines Ledger</a>
+            </div>
+        </div>
+
+        <div class="nav-dropdown">
             <a class="top-nav-link {{ request()->routeIs('reports') ? 'active' : '' }}" href="{{ route('reports') }}">
                 @include('partials.icon', ['name' => 'reports']) Reports &#9662;
             </a>
@@ -255,14 +268,10 @@
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'gate_out' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'gate_out']) }}">Gate Out &amp; Pending</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'custom_expenses' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'custom_expenses']) }}">Custom Expenses (A/O, P/A, D/C)</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab', 'deposits') === 'deposits' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'deposits']) }}">Security Deposits</a>
-                <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'customers' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'customers']) }}">Customer Ledger</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'jobs' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'jobs']) }}">Job Order Profit / Loss</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'expenses' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'expenses']) }}">Expenses</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'staff_payments' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'staff_payments']) }}">Staff Payments</a>
-                <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'investors' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'investors']) }}">Investors</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'clearance' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'clearance']) }}">DO &amp; Clearance</a>
-                <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'insurance' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'insurance']) }}">Insurance Ledger</a>
-                <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'transport' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'transport']) }}">Transport</a>
                 <a class="nav-dropdown-item {{ request()->routeIs('reports') && request('tab') === 'port' ? 'active' : '' }}" href="{{ route('reports', ['tab' => 'port']) }}">Port Charges</a>
             </div>
         </div>

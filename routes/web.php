@@ -117,8 +117,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/staff/{staff}', [StaffController::class, 'show'])->name('staff.show');
     Route::get('/staff/{staff}/print', [StaffController::class, 'printStatement'])->name('staff.print-statement');
 
-    // Reports
+    // Reports & Ledgers
     Route::get('/reports', [ReportController::class, 'index'])->name('reports');
+    Route::get('/ledgers', [ReportController::class, 'ledgers'])->name('ledgers');
     Route::post('/reports/activity-status', [ReportController::class, 'updateActivityStatus'])->name('reports.activity-status');
 
     // Write access: admin + accountant

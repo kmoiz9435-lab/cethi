@@ -43,15 +43,51 @@ class ShippingLineController extends Controller
 
     public function edit(ShippingLine $shippingLine)
     {
+        $shippingLine->load([
+            'deposits' => fn ($q) => $q->with('jobOrder')->orderByDesc('deposit_date')->orderByDesc('id'),
+        ]);
+
         return view('shipping_lines.form', ['line' => $shippingLine]);
     }
 
     public function update(Request $request, ShippingLine $shippingLine)
     {
-        $shippingLine->update($this->validated($request, $shippingLine->id));
+        $lineData = $this->validated($request, $shippingLine->id);
+
+        $depInput = $request->validate([
+            'deposits' => ['nullable', 'array'],
+            'deposits.*.container_no' => ['nullable', 'string', 'max:100'],
+            'deposits.*.container_size' => ['nullable', 'string', 'max:50'],
+            'deposits.*.deposit_date' => ['nullable', 'date'],
+            'deposits.*.deposit_amount' => ['required', 'numeric', 'min:0'],
+            'deposits.*.refund_amount' => ['nullable', 'numeric', 'min:0'],
+            'deposits.*.refund_date' => ['nullable', 'date'],
+            'deposits.*.status' => ['required', Rule::in(['pending', 'partial', 'refunded', 'deducted'])],
+            'deposits.*.remarks' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $shippingLine->update($lineData);
+
+        foreach ($depInput['deposits'] ?? [] as $depId => $row) {
+            $deposit = $shippingLine->deposits()->whereKey($depId)->first();
+            if (! $deposit) {
+                continue;
+            }
+            $deposit->update([
+                'container_no' => $row['container_no'] ?? null,
+                'container_size' => $row['container_size'] ?? $deposit->container_size,
+                'deposit_date' => !empty($row['deposit_date']) ? $row['deposit_date'] : $deposit->deposit_date,
+                'deposit_amount' => round((float) $row['deposit_amount'], 2),
+                'refund_amount' => round((float) ($row['refund_amount'] ?? 0), 2),
+                'refund_date' => !empty($row['refund_date']) ? $row['refund_date'] : null,
+                'status' => $row['status'],
+                'remarks' => $row['remarks'] ?? null,
+            ]);
+        }
+
         log_activity('shipping_line', "Shipping line {$shippingLine->name} updated");
 
-        return redirect()->route('shipping-lines.index')->with('success', 'Shipping line update ho gayi.');
+        return redirect()->route('shipping-lines.index')->with('success', 'Shipping line aur uske deposits update ho gaye.');
     }
 
     public function destroy(ShippingLine $shippingLine)

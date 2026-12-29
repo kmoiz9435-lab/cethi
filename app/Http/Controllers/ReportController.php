@@ -13,14 +13,71 @@ use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
+    private const LEDGER_TABS = [
+        'transport' => 'Transport Ledger',
+        'investors' => 'Investor Ledger',
+        'insurance' => 'Insurance Ledger',
+        'customers' => 'Customer Ledger',
+        'shipping_lines' => 'Shipping Lines Ledger',
+    ];
+
+    private const REPORT_TABS = [
+        'activity' => 'All-in-One Activity',
+        'sheet' => 'Tracking Sheet',
+        'loading' => 'Loading Report',
+        'gate_out' => 'Gate Out & Pending',
+        'custom_expenses' => 'Custom Expenses (A/O, P/A, D/C)',
+        'deposits' => 'Security Deposits',
+        'jobs' => 'Job Order Profit / Loss',
+        'expenses' => 'Expenses',
+        'staff_payments' => 'Staff Payments',
+        'clearance' => 'DO & Clearance',
+        'port' => 'Port Charges',
+    ];
+
     public function index(Request $request)
     {
-        $tab = $request->query('tab', 'deposits');
-        $allowed = ['activity', 'sheet', 'loading', 'gate_out', 'custom_expenses', 'deposits', 'shipping_lines', 'customers', 'jobs', 'expenses', 'staff_payments', 'investors', 'clearance', 'insurance', 'transport', 'port'];
-        if (! in_array($tab, $allowed, true)) {
+        $tab = (string) $request->query('tab', 'deposits');
+        if (array_key_exists($tab, self::LEDGER_TABS)) {
+            return redirect()->route('ledgers', $request->query());
+        }
+        if (! array_key_exists($tab, self::REPORT_TABS)) {
             $tab = 'deposits';
         }
 
+        $data = $this->buildTabData($request, $tab);
+
+        return view('reports.index', array_merge([
+            'tab' => $tab,
+            'investorDeposits' => collect(),
+            'tabs' => self::REPORT_TABS,
+            'baseRoute' => 'reports',
+            'pageTitle' => 'Reports',
+            'pageSubtitle' => 'Security deposits, job order profit/loss, expenses, staff payments aur port charges ki reports.',
+        ], $data));
+    }
+
+    public function ledgers(Request $request)
+    {
+        $tab = (string) $request->query('tab', 'transport');
+        if (! array_key_exists($tab, self::LEDGER_TABS)) {
+            $tab = 'transport';
+        }
+
+        $data = $this->buildTabData($request, $tab);
+
+        return view('reports.index', array_merge([
+            'tab' => $tab,
+            'investorDeposits' => collect(),
+            'tabs' => self::LEDGER_TABS,
+            'baseRoute' => 'ledgers',
+            'pageTitle' => 'Ledgers',
+            'pageSubtitle' => 'Transport, Investor, Insurance, Customer aur Shipping Lines ke alag ledgers.',
+        ], $data));
+    }
+
+    private function buildTabData(Request $request, string $tab): array
+    {
         $data = [];
         $q = trim((string) $request->query('q', ''));
         $from = $request->query('from');
@@ -445,7 +502,18 @@ class ReportController extends Controller
         }
 
         if ($tab === 'transport') {
-            $trQuery = \App\Models\Transport::with(['vehicle', 'jobOrder.customer'])->orderByDesc('trip_date');
+            $trQuery = \App\Models\Transport::with(['vehicle', 'jobOrder.customer'])
+                ->where(function ($w) {
+                    $w->where(function ($sub) {
+                        $sub->whereNotNull('transport_name')
+                            ->whereRaw("TRIM(transport_name) != ''");
+                    })->orWhereRaw('(COALESCE(fare_amount, 0) + COALESCE(diesel_amount, 0) + COALESCE(other_expense, 0)) > 0');
+                })
+                ->orderByDesc('trip_date');
+            if ($request->filled('transport_name')) {
+                $transportName = strtolower(trim((string) $request->query('transport_name')));
+                $trQuery->whereRaw('LOWER(TRIM(transport_name)) = ?', [$transportName]);
+            }
             if ($from) $trQuery->whereDate('trip_date', '>=', $from);
             if ($to) $trQuery->whereDate('trip_date', '<=', $to);
             if ($q !== '') {
@@ -458,56 +526,54 @@ class ReportController extends Controller
             }
             $transportRows = $trQuery->get();
 
-            $jobOrderIds = $transportRows->pluck('job_order_id')->filter()->unique()->values();
             $transportNames = $transportRows->pluck('transport_name')->filter()->map(fn ($n) => strtolower(trim($n)))->unique()->values();
 
             $transportVouchers = Voucher::with(['jobOrder', 'account'])
                 ->where('type', 'payment')
-                ->where(function ($w) use ($jobOrderIds, $transportNames) {
-                    if ($jobOrderIds->isNotEmpty()) {
-                        $w->whereIn('job_order_id', $jobOrderIds);
-                    }
+                ->where(function ($w) use ($transportNames) {
                     foreach ($transportNames as $tn) {
                         $w->orWhereRaw('LOWER(TRIM(party)) = ?', [$tn]);
                     }
                 })
-                ->when($jobOrderIds->isEmpty() && $transportNames->isEmpty(), fn ($w) => $w->whereRaw('1 = 0'))
+                ->when($transportNames->isEmpty(), fn ($w) => $w->whereRaw('1 = 0'))
                 ->orderByDesc('voucher_date')
                 ->orderByDesc('id')
                 ->get();
 
-            $transportRows->each(function ($tr) use ($transportVouchers) {
+            // Allocate each company's paid vouchers across its trips (highest cost / oldest first)
+            // so a single company voucher isn't duplicated onto every trip row or showing negative balances on PKR 0 trips.
+            $remainingByCompany = [];
+            foreach ($transportNames as $tn) {
+                $remainingByCompany[$tn] = (float) $transportVouchers
+                    ->filter(fn ($v) => strtolower(trim((string) $v->party)) === $tn)
+                    ->unique('id')
+                    ->sum('amount');
+            }
+
+            $transportRows->sortByDesc(fn ($t) => (float) $t->totalCost())->each(function ($tr) use (&$remainingByCompany) {
                 $tName = strtolower(trim((string) $tr->transport_name));
-                $matched = $transportVouchers->filter(function ($v) use ($tr, $tName) {
-                    if ($tr->job_order_id && $v->job_order_id == $tr->job_order_id) {
-                        return true;
-                    }
-                    if ($tName !== '' && strtolower(trim((string) $v->party)) === $tName) {
-                        return true;
-                    }
-                    return false;
-                })->unique('id');
                 $trTotal = (float) $tr->totalCost();
-                $trPaid = (float) $matched->sum('amount');
-                $tr->paid_amount = $trPaid;
-                $tr->balance_amount = $trTotal - $trPaid;
-                $tr->payment_status = $trTotal > 0 && $trPaid >= $trTotal
+                $pool = ($tName !== '' && isset($remainingByCompany[$tName])) ? $remainingByCompany[$tName] : 0.0;
+
+                if ($trTotal > 0 && $pool > 0) {
+                    $allocated = min($trTotal, $pool);
+                    $remainingByCompany[$tName] -= $allocated;
+                } else {
+                    $allocated = 0.0;
+                }
+
+                $tr->paid_amount = $allocated;
+                $tr->balance_amount = $trTotal - $allocated;
+                $tr->payment_status = $trTotal > 0 && $allocated >= $trTotal
                     ? 'completed'
-                    : ($trPaid > 0 ? 'partial' : 'pending');
+                    : ($allocated > 0 ? 'partial' : 'pending');
             });
 
             $transportByCompany = $transportRows->groupBy(fn ($t) => $t->transport_name ?: 'Direct / Unassigned')->map(function ($group, $name) use ($transportVouchers) {
-                $jIds = $group->pluck('job_order_id')->filter()->unique()->values()->all();
                 $normName = strtolower(trim((string) $name));
-                $matched = $transportVouchers->filter(function ($v) use ($jIds, $normName) {
-                    if ($v->job_order_id && in_array($v->job_order_id, $jIds, true)) {
-                        return true;
-                    }
-                    if ($normName !== 'direct / unassigned' && strtolower(trim((string) $v->party)) === $normName) {
-                        return true;
-                    }
-                    return false;
-                })->unique('id');
+                $matched = $normName !== 'direct / unassigned'
+                    ? $transportVouchers->filter(fn ($v) => strtolower(trim((string) $v->party)) === $normName)->unique('id')
+                    : collect();
                 $total = (float) $group->sum(fn ($t) => $t->totalCost());
                 $paid = (float) $matched->sum('amount');
                 $balance = $total - $paid;
@@ -593,28 +659,7 @@ class ReportController extends Controller
             $data = compact('portRows');
         }
 
-        return view('reports.index', array_merge([
-            'tab' => $tab,
-            'investorDeposits' => collect(),
-            'tabs' => [
-                'activity' => 'All-in-One Activity',
-                'sheet' => 'Tracking Sheet',
-                'loading' => 'Loading Report',
-                'gate_out' => 'Gate Out & Pending',
-                'custom_expenses' => 'Custom Expenses (A/O, P/A, D/C)',
-                'deposits' => 'Security Deposits',
-                'shipping_lines' => 'Shipping Lines',
-                'customers' => 'Customer Ledger',
-                'jobs' => 'Job Order Profit / Loss',
-                'expenses' => 'Expenses',
-                'staff_payments' => 'Staff Payments',
-                'investors' => 'Investors',
-                'clearance' => 'DO & Clearance',
-                'insurance' => 'Insurance Ledger',
-                'transport' => 'Transport',
-                'port' => 'Port Charges',
-            ],
-        ], $data));
+        return $data;
     }
 
     public function updateActivityStatus(Request $request)

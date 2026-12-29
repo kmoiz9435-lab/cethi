@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Reports')
+@section('title', $pageTitle ?? 'Reports')
 
 @section('content')
     <style>
@@ -19,26 +19,26 @@
     </style>
     <div class="page-head">
         <div>
-            <h2>Reports</h2>
-            <p>Security deposits, customer ledger, job order profit/loss, expenses, staff payments aur investors ki reports.</p>
+            <h2>{{ $pageTitle ?? 'Reports' }}</h2>
+            <p>{{ $pageSubtitle ?? 'Security deposits, job order profit/loss, expenses, staff payments aur port charges ki reports.' }}</p>
         </div>
         <div class="head-actions no-print">
-            <button type="button" class="btn btn-primary" onclick="window.print()">@include('partials.icon', ['name' => 'print']) Print Report</button>
+            <button type="button" class="btn btn-primary" onclick="window.print()">@include('partials.icon', ['name' => 'print']) Print {{ ($baseRoute ?? 'reports') === 'ledgers' ? 'Ledger' : 'Report' }}</button>
         </div>
     </div>
 
     <div class="tabs no-print">
         @foreach($tabs as $key => $label)
-            <a class="tab {{ $tab === $key ? 'active' : '' }}" href="{{ route('reports', ['tab' => $key]) }}">{{ $label }}</a>
+            <a class="tab {{ $tab === $key ? 'active' : '' }}" href="{{ route($baseRoute ?? 'reports', ['tab' => $key]) }}">{{ $label }}</a>
         @endforeach
     </div>
 
     <div class="card no-print" style="margin-bottom:16px">
         <div class="card-body">
-            <form class="filter-bar" style="margin:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;" method="GET" action="{{ route('reports') }}">
+            <form class="filter-bar" style="margin:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;" method="GET" action="{{ route($baseRoute ?? 'reports') }}">
                 <input type="hidden" name="tab" value="{{ $tab }}">
                 @if($tab === 'transport')
-                    @php $filterTransporters = \App\Models\Transport::whereNotNull('transport_name')->distinct()->orderBy('transport_name')->pluck('transport_name'); @endphp
+                    @php $filterTransporters = \App\Models\Transport::whereNotNull('transport_name')->where('transport_name', '!=', '')->distinct()->orderBy('transport_name')->pluck('transport_name'); @endphp
                     <select name="transport_name" style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;height:38px;min-width:170px;">
                         <option value="">All Transporters</option>
                         @foreach($filterTransporters as $tn)
@@ -81,8 +81,8 @@
                 <input type="date" name="from" value="{{ request('from') }}" title="From Date">
                 <input type="date" name="to" value="{{ request('to') }}" title="To Date">
                 <button type="submit" class="btn btn-dark">Filter</button>
-                @if(request('q') || request('from') || request('to') || request('customer_id'))
-                    <a href="{{ route('reports', ['tab' => $tab]) }}" class="btn btn-outline">Reset</a>
+                @if(request('q') || request('from') || request('to') || request('customer_id') || request('transport_name') || request('investor_id') || request('shipping_line_id'))
+                    <a href="{{ route($baseRoute ?? 'reports', ['tab' => $tab]) }}" class="btn btn-outline">Reset</a>
                 @endif
             </form>
         </div>
@@ -492,7 +492,7 @@
             $totAssessable = $activityOrders->sum('assessable_value');
             $totInsurance = $activityOrders->sum('insurance');
             $totDoPayment = $activityOrders->sum('do_payment_amount');
-            $totJobExpenses = $activityOrders->sum(fn ($o) => $o->totalCost() + (float) ($o->insurance ?? 0) + (float) ($o->duty ?? 0));
+            $totJobExpenses = $activityOrders->sum(fn ($o) => $o->totalCost() + (float) ($o->insurance ?? 0));
         @endphp
         <div class="stat-row">
             <div class="stat"><div class="label">Total Jobs</div><div class="value">{{ $activityOrders->count() }}</div></div>
@@ -528,7 +528,7 @@
                             @php
                                 $tr = $ao->transports->first();
                                 $pt = $ao->portEntries->first();
-                                $jobTotalExp = $ao->totalCost() + (float) ($ao->insurance ?? 0) + (float) ($ao->duty ?? 0);
+                                $jobTotalExp = $ao->totalCost() + (float) ($ao->insurance ?? 0);
                             @endphp
                             <tr>
                                 <td>
@@ -880,7 +880,7 @@
             <div class="card" style="margin-bottom:16px">
                 <div class="card-head">
                     <div class="card-title">@include('partials.icon', ['name' => 'customers']) {{ $ledgerCustomer->name }} – Customer Ledger</div>
-                    <a class="btn btn-outline btn-sm no-print" href="{{ route('reports', ['tab' => 'customers']) }}">Clear</a>
+                    <a class="btn btn-outline btn-sm no-print" href="{{ route($baseRoute ?? 'ledgers', ['tab' => 'customers']) }}">Clear</a>
                 </div>
                 <div class="card-body p0">
                     <div class="table-wrap">
@@ -962,7 +962,7 @@
                                 <td class="text-end num">{{ pkr($c->billed) }}</td>
                                 <td class="text-end num v-green">{{ pkr($c->received) }}</td>
                                 <td class="text-end num strong {{ $bal > 0 ? 'v-red' : ($bal < 0 ? 'v-blue' : '') }}">{{ pkr($bal) }}</td>
-                                <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('reports', ['tab' => 'customers', 'customer_id' => $c->id]) }}">Ledger</a></td>
+                                <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route($baseRoute ?? 'ledgers', ['tab' => 'customers', 'customer_id' => $c->id]) }}">Ledger</a></td>
                             </tr>
                         @empty
                             <tr><td colspan="8" class="empty-row">Koi customer nahi.</td></tr>

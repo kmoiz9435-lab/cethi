@@ -518,16 +518,16 @@
                                 : (joContainers.length ? joContainers.join(', ') : txt('shipline_container_no'));
 
                             const rows = [
-                                [custName, 'Customer (Job Order)', txt('description') + ' | BL: ' + blNo + ' | Container: ' + containerNo, jobTotal],
-                                ['Customs', 'Custom Duty (PKR)', 'GD: ' + txt('gd_no') + ' | Commodity: ' + txt('commodity'), duty],
-                                [insComp, 'Insurance Commission', fmt(duty) + ' @ ' + insPct + '%', insComm],
-                                [shipLine, 'Security Deposit (PKR)', 'DO Status: ' + doStatus + ' | Paid By: ' + paidBy + ' | Container: ' + containerNo + ' | Free Days: ' + txt('shipline_free_days'), depAmt],
+                                [custName, 'Customer (Job Order)', txt('description') + ' | BL: ' + blNo + ' | Container: ' + containerNo, jobTotal, true],
+                                ['Customs', 'Custom Duty (PKR) (Display Only)', 'GD: ' + txt('gd_no') + ' | Commodity: ' + txt('commodity'), duty, false],
+                                [insComp, 'Insurance Commission', fmt(duty) + ' @ ' + insPct + '%', insComm, true],
+                                [shipLine, 'Security Deposit (PKR)', 'DO Status: ' + doStatus + ' | Paid By: ' + paidBy + ' | Container: ' + containerNo + ' | Free Days: ' + txt('shipline_free_days'), depAmt, true],
                             ];
                             if (document.getElementById('shipline_paid_by')?.value === 'investor') {
-                                rows.push([invName, 'Investor Commission', fmt(depAmt) + ' @ ' + invPct + '%', invComm]);
+                                rows.push([invName, 'Investor Commission', fmt(depAmt) + ' @ ' + invPct + '%', invComm, true]);
                             }
                             rows.push(
-                                [trName, 'Transport', 'Gate Out: ' + txt('transport_gate_out_status') + ' | Fare (' + fmt(trFare) + ')', trTotal]
+                                [trName, 'Transport', 'Gate Out: ' + txt('transport_gate_out_status') + ' | Fare (' + fmt(trFare) + ')', trTotal, true]
                             );
 
                             const body = document.getElementById('final-summary-body');
@@ -535,9 +535,10 @@
                             if (!body || !foot) return;
 
                             let sumAmt = 0;
-                            body.innerHTML = rows.map(([p, c, d, a]) => {
-                                sumAmt += a;
-                                return `<tr><td><b>${p}</b></td><td>${c}</td><td class="muted">${d}</td><td class="text-end num">${fmt(a)}</td></tr>`;
+                            body.innerHTML = rows.map(([p, c, d, a, includeInTotal]) => {
+                                if (includeInTotal) sumAmt += a;
+                                const amtCell = includeInTotal ? fmt(a) : `<span class="muted">${fmt(a)}</span>`;
+                                return `<tr><td><b>${p}</b></td><td>${c}</td><td class="muted">${d}</td><td class="text-end num">${amtCell}</td></tr>`;
                             }).join('');
                             foot.innerHTML = `<tr><td colspan="3" class="text-end">Total</td><td class="text-end num">${fmt(sumAmt)}</td></tr>`;
                         }
