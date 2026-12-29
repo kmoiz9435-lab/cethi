@@ -588,7 +588,87 @@ class ReportController extends Controller
                 ];
             })->sortByDesc('total')->values();
 
-            $data = compact('transportRows', 'transportByCompany', 'transportVouchers');
+            $selectedTransporter = $request->filled('transport_name')
+                ? trim((string) $request->query('transport_name'))
+                : null;
+            $transportLedgerEntries = collect();
+            $transportLedgerTotals = ['totalDebit' => 0.0, 'totalCredit' => 0.0, 'balance' => 0.0];
+
+            if ($selectedTransporter) {
+                $entries = collect();
+
+                foreach ($transportRows as $tr) {
+                    $routeParts = array_filter([$tr->from_location, $tr->to_location]);
+                    $routeText = ! empty($routeParts) ? implode(' → ', $routeParts) : 'Trip';
+                    $details = [$routeText];
+                    if ($tr->vehicle?->vehicle_no) {
+                        $details[] = 'Vehicle: ' . $tr->vehicle->vehicle_no;
+                    }
+                    if ($tr->jobOrder?->order_no) {
+                        $details[] = 'Job: ' . $tr->jobOrder->order_no;
+                    }
+                    if ($tr->driver_name && $tr->driver_name !== 'TBD') {
+                        $details[] = 'Driver: ' . $tr->driver_name;
+                    }
+                    $entries->push([
+                        'date' => $tr->trip_date,
+                        'sort_order' => 0,
+                        'doc' => $tr->trip_no,
+                        'type' => 'trip',
+                        'particulars' => implode(' | ', $details),
+                        'debit' => (float) $tr->totalCost(),
+                        'credit' => 0.0,
+                        'edit_url' => route('transport.edit', $tr),
+                        'print_url' => route('transport.print', $tr),
+                    ]);
+                }
+
+                foreach ($transportVouchers->unique('id') as $v) {
+                    $parts = ['Payment Voucher – ' . ($v->payment_method ?: 'Payment')];
+                    if ($v->account?->title) {
+                        $parts[] = '(' . $v->account->title . ')';
+                    }
+                    if ($v->reference) {
+                        $parts[] = 'Ref: ' . $v->reference;
+                    }
+                    if ($v->jobOrder?->order_no) {
+                        $parts[] = 'Job: ' . $v->jobOrder->order_no;
+                    }
+                    $entries->push([
+                        'date' => $v->voucher_date,
+                        'sort_order' => 1,
+                        'doc' => $v->voucher_no,
+                        'type' => 'voucher',
+                        'particulars' => implode(' ', $parts),
+                        'debit' => 0.0,
+                        'credit' => (float) $v->amount,
+                        'edit_url' => route('vouchers.edit', $v),
+                        'print_url' => route('vouchers.print', $v),
+                    ]);
+                }
+
+                $runningBalance = 0.0;
+                $totalDebit = 0.0;
+                $totalCredit = 0.0;
+                $transportLedgerEntries = $entries
+                    ->sortBy(fn ($e) => ($e['date'] ? \Illuminate\Support\Carbon::parse($e['date'])->format('Y-m-d') : '') . '-' . $e['sort_order'] . '-' . $e['doc'])
+                    ->values()
+                    ->map(function ($e) use (&$runningBalance, &$totalDebit, &$totalCredit) {
+                        $totalDebit += $e['debit'];
+                        $totalCredit += $e['credit'];
+                        $runningBalance += ($e['debit'] - $e['credit']);
+                        $e['balance'] = $runningBalance;
+                        return $e;
+                    });
+
+                $transportLedgerTotals = [
+                    'totalDebit' => $totalDebit,
+                    'totalCredit' => $totalCredit,
+                    'balance' => $runningBalance,
+                ];
+            }
+
+            $data = compact('transportRows', 'transportByCompany', 'transportVouchers', 'selectedTransporter', 'transportLedgerEntries', 'transportLedgerTotals');
         }
 
         if ($tab === 'staff_payments') {

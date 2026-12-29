@@ -1475,6 +1475,72 @@
             <div class="stat"><div class="label">Payment Completed</div><div class="value">{{ $trCompleted }} / {{ $transportRows->count() }}</div></div>
         </div>
 
+        @if(!empty($selectedTransporter))
+            <div class="card" style="margin-bottom:16px">
+                <div class="card-head">
+                    <div class="card-title">@include('partials.icon', ['name' => 'transport']) {{ $selectedTransporter }} – Transport Ledger</div>
+                    <div class="row-actions no-print">
+                        @if($transportLedgerTotals['balance'] > 0)
+                            <a class="btn btn-primary btn-sm" href="{{ route('vouchers.create', ['type' => 'payment', 'party' => $selectedTransporter]) }}">Pay Remaining</a>
+                        @endif
+                        <a class="btn btn-outline btn-sm" href="{{ route($baseRoute ?? 'ledgers', ['tab' => 'transport']) }}">Clear</a>
+                    </div>
+                </div>
+                <div class="card-body p0">
+                    <div class="table-wrap">
+                        <table class="tbl">
+                            <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Date</th>
+                                <th>Doc No.</th>
+                                <th>Particulars</th>
+                                <th class="text-end">Debit</th>
+                                <th class="text-end">Credit</th>
+                                <th class="text-end">Balance</th>
+                                <th class="no-print text-end">Action</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            @forelse($transportLedgerEntries as $entry)
+                                <tr>
+                                    <td class="muted">{{ $loop->iteration }}</td>
+                                    <td class="nowrap">{{ fmt_date($entry['date']) }}</td>
+                                    <td class="strong nowrap">{{ $entry['doc'] }}</td>
+                                    <td>{{ $entry['particulars'] }}</td>
+                                    <td class="text-end num">{{ $entry['debit'] > 0 ? number_format($entry['debit'], 2) : '-' }}</td>
+                                    <td class="text-end num v-green">{{ $entry['credit'] > 0 ? number_format($entry['credit'], 2) : '-' }}</td>
+                                    <td class="text-end num strong {{ $entry['balance'] > 0 ? 'v-red' : ($entry['balance'] < 0 ? 'v-blue' : 'v-green') }}">{{ number_format($entry['balance'], 2) }}</td>
+                                    <td class="no-print text-end">
+                                        <div class="row-actions" style="justify-content:flex-end">
+                                            @if(!empty($entry['print_url']))
+                                                <a class="btn btn-outline btn-icon btn-sm" href="{{ $entry['print_url'] }}" target="_blank" title="Print / Invoice">@include('partials.icon', ['name' => 'print'])</a>
+                                            @endif
+                                            @if(auth()->user()->canEdit() && !empty($entry['edit_url']))
+                                                <a class="btn btn-outline btn-icon btn-sm" href="{{ $entry['edit_url'] }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>
+                                            @endif
+                                        </div>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="8" class="empty-row">Is transporter ke liye koi ledger entry nahi.</td></tr>
+                            @endforelse
+                            </tbody>
+                            <tfoot>
+                            <tr>
+                                <td colspan="4" class="text-end strong">Totals</td>
+                                <td class="text-end num strong">{{ number_format($transportLedgerTotals['totalDebit'], 2) }}</td>
+                                <td class="text-end num strong v-green">{{ number_format($transportLedgerTotals['totalCredit'], 2) }}</td>
+                                <td class="text-end num strong {{ $transportLedgerTotals['balance'] > 0 ? 'v-red' : ($transportLedgerTotals['balance'] < 0 ? 'v-blue' : 'v-green') }}">{{ number_format($transportLedgerTotals['balance'], 2) }}</td>
+                                <td class="no-print"></td>
+                            </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         <div class="card" style="margin-bottom:16px">
             <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'transport']) Transport-wise Ledger Summary</div></div>
             <div class="card-body p0">
@@ -1494,7 +1560,13 @@
                         <tbody>
                         @forelse($transportByCompany ?? [] as $tc)
                             <tr>
-                                <td><strong>{{ $tc['name'] }}</strong></td>
+                                <td>
+                                    @if($tc['name'] !== 'Direct / Unassigned')
+                                        <a class="link" href="{{ route($baseRoute ?? 'ledgers', ['tab' => 'transport', 'transport_name' => $tc['name']]) }}"><strong>{{ $tc['name'] }}</strong></a>
+                                    @else
+                                        <strong>{{ $tc['name'] }}</strong>
+                                    @endif
+                                </td>
                                 <td class="text-center">{{ $tc['trips'] }}</td>
                                 <td class="text-end num"><strong>{{ pkr($tc['total']) }}</strong></td>
                                 <td class="text-end num v-green">{{ pkr($tc['paid']) }}</td>
@@ -1518,55 +1590,6 @@
                             </tr>
                         @empty
                             <tr><td colspan="7" class="empty-row">Koi transport ledger nahi mila.</td></tr>
-                        @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-        <div class="card" style="margin-bottom:16px">
-            <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'transport']) Transport Trips Report</div></div>
-            <div class="card-body p0">
-                <div class="table-wrap">
-                    <table class="tbl">
-                        <thead>
-                        <tr>
-                            <th>Trip No.</th>
-                            <th>Transport</th>
-                            <th>Job Order</th>
-                            <th>Route</th>
-                            <th>Date</th>
-                            <th style="text-align:right">Total Fare</th>
-                            <th style="text-align:right">Paid</th>
-                            <th style="text-align:right">Remaining</th>
-                            <th>Payment</th>
-                            <th class="no-print">Invoice</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        @forelse($transportRows as $tr)
-                            <tr>
-                                <td>{{ $tr->trip_no }}</td>
-                                <td>{{ $tr->transport_name ?: ($tr->vehicle->vehicle_no ?? '-') }}</td>
-                                <td>@if($tr->jobOrder)<a class="link" href="{{ route('job-orders.show', $tr->jobOrder) }}">{{ $tr->jobOrder->order_no }}</a>@else - @endif</td>
-                                <td>{{ $tr->from_location }} &rarr; {{ $tr->to_location }}</td>
-                                <td>{{ fmt_date($tr->trip_date) }}</td>
-                                <td class="text-end num">{{ pkr($tr->totalCost()) }}</td>
-                                <td class="text-end num v-green">{{ pkr($tr->paid_amount ?? 0) }}</td>
-                                <td class="text-end num {{ ($tr->balance_amount ?? 0) > 0 ? 'v-red' : 'v-green' }}"><strong>{{ pkr($tr->balance_amount ?? 0) }}</strong></td>
-                                <td>
-                                    @if(($tr->payment_status ?? 'pending') === 'completed')
-                                        <span class="badge badge-green">Completed</span>
-                                    @elseif(($tr->payment_status ?? 'pending') === 'partial')
-                                        <span class="badge badge-gold">Partial</span>
-                                    @else
-                                        <span class="badge badge-red">Pending</span>
-                                    @endif
-                                </td>
-                                <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('transport.print', $tr) }}" target="_blank">Invoice</a></td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="10" class="empty-row">Koi transport record nahi mila.</td></tr>
                         @endforelse
                         </tbody>
                     </table>

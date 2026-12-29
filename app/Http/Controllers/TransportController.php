@@ -5,46 +5,82 @@ namespace App\Http\Controllers;
 use App\Models\JobOrder;
 use App\Models\Transport;
 use App\Models\Vehicle;
+use App\Models\Voucher;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class TransportController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Transport::with(['vehicle', 'jobOrder.customer']);
+        $query = Transport::query()
+            ->whereNotNull('transport_name')
+            ->whereRaw("TRIM(transport_name) != ''");
+
+        $allRows = $query->orderBy('transport_name')->orderByDesc('id')->get();
+
+        $transportNames = $allRows->pluck('transport_name')
+            ->map(fn ($n) => strtolower(trim((string) $n)))
+            ->filter()
+            ->unique()
+            ->values();
+
+        $paymentVouchers = Voucher::where('type', 'payment')
+            ->where(function ($w) use ($transportNames) {
+                foreach ($transportNames as $tn) {
+                    $w->orWhereRaw('LOWER(TRIM(party)) = ?', [$tn]);
+                }
+            })
+            ->when($transportNames->isEmpty(), fn ($w) => $w->whereRaw('1 = 0'))
+            ->get();
+
+        $grouped = $allRows->groupBy(fn ($t) => strtolower(trim((string) $t->transport_name)))
+            ->map(function ($group, $norm) use ($paymentVouchers) {
+                $primary = $group->first(fn ($t) => filled($t->transport_phone) || filled($t->transport_address) || filled($t->notes))
+                    ?? $group->first();
+
+                $total = (float) $group->sum(fn ($t) => $t->totalCost());
+                $paid = (float) $paymentVouchers
+                    ->filter(fn ($v) => strtolower(trim((string) $v->party)) === $norm)
+                    ->unique('id')
+                    ->sum('amount');
+
+                return (object) [
+                    'id' => $primary->id,
+                    'model' => $primary,
+                    'transport_name' => trim((string) $primary->transport_name),
+                    'transport_phone' => $group->pluck('transport_phone')->first(fn ($v) => filled($v)),
+                    'transport_address' => $group->pluck('transport_address')->first(fn ($v) => filled($v)),
+                    'notes' => $group->pluck('notes')->first(fn ($v) => filled($v)),
+                    'total' => $total,
+                    'paid' => $paid,
+                    'balance' => $total - $paid,
+                ];
+            })
+            ->sortBy('transport_name', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
 
         if ($request->filled('q')) {
-            $q = trim($request->q);
-            $query->where(function ($w) use ($q) {
-                $w->where('trip_no', 'like', "%{$q}%")
-                    ->orWhere('driver_name', 'like', "%{$q}%")
-                    ->orWhere('from_location', 'like', "%{$q}%")
-                    ->orWhere('to_location', 'like', "%{$q}%")
-                    ->orWhereHas('vehicle', fn ($v) => $v->where('vehicle_no', 'like', "%{$q}%"));
-            });
-        }
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-        if ($request->filled('from_date')) {
-            $query->whereDate('trip_date', '>=', $request->from_date);
-        }
-        if ($request->filled('to_date')) {
-            $query->whereDate('trip_date', '<=', $request->to_date);
+            $q = strtolower(trim((string) $request->q));
+            $grouped = $grouped->filter(function ($item) use ($q) {
+                return str_contains(strtolower((string) $item->transport_name), $q)
+                    || str_contains(strtolower((string) $item->transport_phone), $q)
+                    || str_contains(strtolower((string) $item->transport_address), $q)
+                    || str_contains(strtolower((string) $item->notes), $q);
+            })->values();
         }
 
-        $transports = $query->orderByDesc('trip_date')->orderByDesc('id')->paginate(10)->withQueryString();
+        $perPage = 10;
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $transports = new LengthAwarePaginator(
+            $grouped->forPage($page, $perPage)->values(),
+            $grouped->count(),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
 
-        $all = Transport::where('status', '!=', 'cancelled');
-        $summary = [
-            'trips' => Transport::count(),
-            'fare' => (float) (clone $all)->sum('fare_amount'),
-            'diesel' => (float) (clone $all)->sum('diesel_amount'),
-            'other' => (float) (clone $all)->sum('other_expense'),
-        ];
-        $summary['total'] = $summary['fare'] + $summary['diesel'] + $summary['other'];
-
-        return view('transport.index', compact('transports', 'summary'));
+        return view('transport.index', compact('transports'));
     }
 
     public function create(Request $request)
