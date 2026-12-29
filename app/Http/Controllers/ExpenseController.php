@@ -156,10 +156,19 @@ class ExpenseController extends Controller
         $sharedJob = $request->has('job_order_id') ? ($request->input('job_order_id') ?: null) : null;
         $sharedDate = $request->input('expense_date');
 
+        $deleteIds = array_filter((array) $request->input('delete_ids', []));
+        $deleted = 0;
+        if (! empty($deleteIds)) {
+            $deleted = Expense::whereIn('id', $deleteIds)->delete();
+            if ($deleted > 0) {
+                log_activity('expense', "{$deleted} expense row(s) removed from voucher");
+            }
+        }
+
         $rows = $request->input('items', []);
         $updated = 0;
         foreach ($rows as $row) {
-            if (empty($row['id'])) {
+            if (empty($row['id']) || in_array($row['id'], $deleteIds)) {
                 continue;
             }
             $expense = Expense::find($row['id']);

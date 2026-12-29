@@ -53,11 +53,12 @@
                             <th style="width:260px;">Category *</th>
                             <th>Description</th>
                             <th style="width:170px;" class="text-end">Amount (PKR) *</th>
+                            <th style="width:54px;" class="text-center">Remove</th>
                         </tr>
                         </thead>
-                        <tbody>
+                        <tbody id="be-tbody">
                         @forelse($items as $i => $item)
-                            <tr>
+                            <tr data-id="{{ $item->id }}">
                                 <td class="muted">{{ $i + 1 }}<input type="hidden" name="items[{{ $i }}][id]" value="{{ $item->id }}"></td>
                                 <td>
                                     <select name="items[{{ $i }}][category]" required style="width:100%;">
@@ -72,19 +73,24 @@
                                 <td>
                                     <input type="number" step="0.01" min="0.01" class="be-amt text-end" name="items[{{ $i }}][amount]" value="{{ (float) $item->amount }}" required style="width:100%;text-align:right;">
                                 </td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-danger btn-sm be-remove-btn" title="Dismiss / Remove">&times;</button>
+                                </td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="empty-row">Edit karne ke liye koi expense row nahi mili.</td></tr>
+                            <tr><td colspan="5" class="empty-row">Edit karne ke liye koi expense row nahi mili.</td></tr>
                         @endforelse
                         </tbody>
                         <tfoot>
                         <tr>
                             <td colspan="3" class="text-end strong">Total Amount</td>
                             <td class="text-end num strong" id="be-total">PKR 0</td>
+                            <td></td>
                         </tr>
                         </tfoot>
                     </table>
                 </div>
+                <div id="be-deleted-ids"></div>
                 @if($items->count())
                     <div class="form-actions" style="margin-top:16px;">
                         <a href="{{ route('expenses.index') }}" class="btn btn-outline">Cancel</a>
@@ -105,6 +111,22 @@
                 document.getElementById('be-total').textContent = 'PKR ' + sum.toLocaleString('en-US', {maximumFractionDigits: 2});
             }
             document.addEventListener('input', e => { if (e.target.classList.contains('be-amt')) calcBeTotal(); });
+            document.addEventListener('click', e => {
+                const btn = e.target.closest('.be-remove-btn');
+                if (!btn) return;
+                const tr = btn.closest('tr');
+                if (!tr) return;
+                const id = tr.dataset.id;
+                if (id) {
+                    const inp = document.createElement('input');
+                    inp.type = 'hidden';
+                    inp.name = 'delete_ids[]';
+                    inp.value = id;
+                    document.getElementById('be-deleted-ids').appendChild(inp);
+                }
+                tr.remove();
+                calcBeTotal();
+            });
             calcBeTotal();
         })();
     </script>
