@@ -450,6 +450,124 @@
         }, true);
     })();
 </script>
+<style>
+    .ajax-search-wrap { position: relative; display: inline-block; }
+    .ajax-search-popup {
+        position: absolute; top: calc(100% + 4px); left: 0; min-width: 320px; max-width: 520px;
+        max-height: 280px; overflow-y: auto; background: #fff; border: 1px solid #cbd5e1;
+        border-radius: 10px; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16); z-index: 9998; display: none;
+    }
+    .ajax-search-item {
+        display: block; padding: 8px 12px; font-size: 12.5px; color: #0f172a;
+        border-bottom: 1px solid #f1f5f9; text-decoration: none; cursor: pointer;
+    }
+    .ajax-search-item:last-child { border-bottom: none; }
+    .ajax-search-item:hover { background: #f8fafc; }
+    mark.ajax-hl { background: #fef08a; color: #111827; padding: 0 2px; border-radius: 3px; font-weight: 700; }
+    tr.ajax-row-hl td { background: #fef9c3 !important; }
+</style>
+<script>
+    (function () {
+        function escHtml(s) {
+            return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        }
+        function escReg(s) {
+            return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+        function highlightText(text, q) {
+            if (!q) return escHtml(text);
+            return escHtml(text).replace(new RegExp('(' + escReg(escHtml(q)) + ')', 'ig'), '<mark class="ajax-hl">$1</mark>');
+        }
+        function clearTableHighlights() {
+            document.querySelectorAll('table tbody tr.ajax-row-hl').forEach(tr => tr.classList.remove('ajax-row-hl'));
+        }
+        function applyTableHighlights(q) {
+            clearTableHighlights();
+            if (!q) return;
+            const lq = q.toLowerCase();
+            document.querySelectorAll('table tbody tr').forEach(tr => {
+                if (tr.classList.contains('empty-row') || tr.querySelector('.empty-row')) return;
+                if (tr.innerText.toLowerCase().includes(lq)) {
+                    tr.classList.add('ajax-row-hl');
+                }
+            });
+        }
+
+        function initAjaxSearch() {
+            document.querySelectorAll('form input[name="q"]').forEach(function (inp) {
+                if (inp.dataset.ajaxSearchInit) return;
+                const form = inp.closest('form');
+                if (!form || (form.getAttribute('method') || 'GET').toUpperCase() !== 'GET') return;
+                inp.dataset.ajaxSearchInit = '1';
+
+                const wrap = document.createElement('span');
+                wrap.className = 'ajax-search-wrap';
+                inp.parentNode.insertBefore(wrap, inp);
+                wrap.appendChild(inp);
+
+                const popup = document.createElement('div');
+                popup.className = 'ajax-search-popup';
+                wrap.appendChild(popup);
+
+                let timer = null;
+                let ctrl = null;
+
+                inp.addEventListener('input', function () {
+                    const q = inp.value.trim();
+                    applyTableHighlights(q);
+                    clearTimeout(timer);
+                    if (ctrl) ctrl.abort();
+                    if (q.length < 1) {
+                        popup.style.display = 'none';
+                        popup.innerHTML = '';
+                        return;
+                    }
+                    timer = setTimeout(function () {
+                        const action = form.getAttribute('action') || window.location.pathname;
+                        const params = new URLSearchParams(new FormData(form));
+                        const url = action + (action.includes('?') ? '&' : '?') + params.toString();
+                        ctrl = new AbortController();
+                        fetch(url, { signal: ctrl.signal, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                            .then(r => r.text())
+                            .then(html => {
+                                const doc = new DOMParser().parseFromString(html, 'text/html');
+                                const rows = Array.from(doc.querySelectorAll('table tbody tr')).filter(tr => !tr.querySelector('.empty-row'));
+                                if (!rows.length) {
+                                    popup.innerHTML = '<div class="ajax-search-item" style="color:#64748b;">Koi result nahi mila.</div>';
+                                    popup.style.display = 'block';
+                                    return;
+                                }
+                                popup.innerHTML = rows.slice(0, 12).map(tr => {
+                                    const link = tr.querySelector('a[href]');
+                                    const href = link ? link.getAttribute('href') : '';
+                                    const label = tr.innerText.replace(/\s+/g, ' ').trim().slice(0, 110);
+                                    const highlighted = highlightText(label, q);
+                                    if (href) {
+                                        return '<a class="ajax-search-item" href="' + escHtml(href) + '">' + highlighted + '</a>';
+                                    }
+                                    return '<div class="ajax-search-item" onclick="this.closest(\'.ajax-search-wrap\').querySelector(\'input\').form.submit()">' + highlighted + '</div>';
+                                }).join('');
+                                popup.style.display = 'block';
+                            })
+                            .catch(() => {});
+                    }, 250);
+                });
+
+                inp.addEventListener('focus', function () {
+                    if (popup.innerHTML.trim() !== '' && inp.value.trim() !== '') popup.style.display = 'block';
+                });
+                document.addEventListener('click', function (e) {
+                    if (!wrap.contains(e.target)) popup.style.display = 'none';
+                });
+            });
+
+            const initialQ = new URLSearchParams(window.location.search).get('q');
+            if (initialQ) applyTableHighlights(initialQ.trim());
+        }
+
+        document.addEventListener('DOMContentLoaded', initAjaxSearch);
+    })();
+</script>
 <script src="{{ asset('assets/js/app.js') }}?v=3"></script>
 @stack('scripts')
 </body>
