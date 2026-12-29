@@ -74,10 +74,19 @@
                     @forelse($expenses as $exp)
                         <tr>
                             <td class="muted">{{ $expenses->firstItem() + $loop->index }}</td>
-                            <td class="strong">{{ $exp->expense_no }}</td>
+                            <td class="strong nowrap">
+                                {{ $exp->expense_no }}
+                                @if(($exp->row_count ?? 1) > 1)
+                                    <span class="badge badge-blue" style="margin-left:4px;font-size:10px;">{{ $exp->row_count }} rows</span>
+                                @endif
+                            </td>
                             <td class="nowrap">{{ fmt_date($exp->expense_date) }}</td>
-                            <td><span class="badge badge-planned">{{ $exp->category }}</span></td>
-                            <td>{{ $exp->description ?: '-' }}</td>
+                            <td>
+                                @foreach(($exp->group_categories ?? collect([$exp->category])) as $gc)
+                                    <span class="badge badge-planned" style="margin:1px 0;">{{ $gc }}</span>
+                                @endforeach
+                            </td>
+                            <td>{{ $exp->group_descriptions ?: ($exp->description ?: '-') }}</td>
                             <td class="nowrap">
                                 @if($exp->staff)
                                     <a class="link" href="{{ route('staff.portal', ['staff_id' => $exp->staff->id]) }}">{{ $exp->staff->name }}</a>
@@ -94,12 +103,16 @@
                             </td>
                             <td>{{ $exp->vehicle->vehicle_no ?? '-' }}</td>
                             <td>{{ $exp->payment_method }}</td>
-                            <td class="text-end num strong">{{ pkr($exp->amount) }}</td>
+                            <td class="text-end num strong">{{ pkr($exp->group_total ?? $exp->amount) }}</td>
                             <td>
                                 <div class="row-actions" style="justify-content:flex-end">
                                     <a class="btn btn-outline btn-icon btn-sm" href="{{ route('expenses.print-one', $exp) }}" target="_blank" title="Print">@include('partials.icon', ['name' => 'print'])</a>
                                     @if(auth()->user()->canEdit())
-                                        <a class="btn btn-outline btn-icon btn-sm" href="{{ route('expenses.edit', $exp) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>
+                                        @if(($exp->row_count ?? 1) > 1)
+                                            <a class="btn btn-outline btn-icon btn-sm" href="{{ route('expenses.batch-edit', ['ids' => $exp->group_ids]) }}" title="Edit Voucher ({{ $exp->row_count }} rows)">@include('partials.icon', ['name' => 'edit'])</a>
+                                        @else
+                                            <a class="btn btn-outline btn-icon btn-sm" href="{{ route('expenses.edit', $exp) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>
+                                        @endif
                                         <form class="inline" method="POST" action="{{ route('expenses.destroy', $exp) }}" data-confirm="Expense {{ $exp->expense_no }} delete karna hai?">
                                             @csrf @method('DELETE')
                                             <button class="btn btn-danger btn-icon btn-sm" type="submit" title="Delete">@include('partials.icon', ['name' => 'trash'])</button>

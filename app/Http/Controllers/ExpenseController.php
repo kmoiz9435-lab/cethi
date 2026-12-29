@@ -14,7 +14,27 @@ class ExpenseController extends Controller
         $query = $this->filteredQuery($request);
 
         $filteredTotal = (float) (clone $query)->sum('amount');
-        $expenses = $query->orderByDesc('expense_date')->orderByDesc('id')->paginate(10)->withQueryString();
+        $rawRows = $query->orderByDesc('expense_date')->orderByDesc('id')->get();
+        $grouped = $rawRows->groupBy('expense_no')->map(function ($group) {
+            $first = $group->first();
+            $first->row_count = $group->count();
+            $first->group_total = (float) $group->sum('amount');
+            $first->group_ids = $group->pluck('id')->implode(',');
+            $first->group_categories = $group->pluck('category')->filter()->unique()->values();
+            $first->group_descriptions = $group->pluck('description')->filter()->unique()->implode(' | ');
+            return $first;
+        })->values();
+
+        $perPage = 10;
+        $page = \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPage();
+        $expenses = new \Illuminate\Pagination\LengthAwarePaginator(
+            $grouped->forPage($page, $perPage)->values(),
+            $grouped->count(),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
+
         $categories = Expense::categories();
         $grandTotal = (float) Expense::sum('amount');
 
