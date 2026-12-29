@@ -53,7 +53,7 @@
                         @endphp
                         <tr>
                             <td class="muted">{{ $lines->firstItem() + $loop->index }}</td>
-                            <td class="strong">{{ $line->name }}</td>
+                            <td class="strong"><a class="link" href="{{ route('ledgers', ['tab' => 'shipping_lines', 'shipping_line_id' => $line->id]) }}">{{ $line->name }}</a></td>
                             <td>{{ $line->contact_person ?: '-' }}</td>
                             <td>{{ $line->phone ?: '-' }}</td>
                             <td class="text-center">{{ $line->deposits_count }}</td>

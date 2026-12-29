@@ -347,6 +347,8 @@ class ReportController extends Controller
                         'particulars' => 'Job Order – ' . \Illuminate\Support\Str::limit($order->description, 60) . ($order->bl_no ? " (BL: {$order->bl_no})" : ''),
                         'debit' => $order->status === 'cancelled' ? 0.0 : $billedAmt,
                         'credit' => 0.0,
+                        'edit_url' => route('job-orders.edit', $order),
+                        'print_url' => route('job-orders.print', $order),
                     ]);
                 }
 
@@ -357,6 +359,8 @@ class ReportController extends Controller
                         'particulars' => 'Payment Received – ' . $payment->method . ($payment->reference ? ' – ' . $payment->reference : ''),
                         'debit' => 0.0,
                         'credit' => (float) $payment->amount,
+                        'edit_url' => $payment->jobOrder ? route('job-orders.show', $payment->jobOrder) : route('customers.show', $ledgerCustomer),
+                        'print_url' => null,
                     ]);
                 }
 
@@ -367,6 +371,8 @@ class ReportController extends Controller
                         'particulars' => Voucher::typeLabel($voucher->type) . ($voucher->description ? ' – ' . $voucher->description : ''),
                         'debit' => $voucher->type === 'payment' ? (float) $voucher->amount : 0.0,
                         'credit' => $voucher->type === 'receipt' ? (float) $voucher->amount : 0.0,
+                        'edit_url' => route('vouchers.edit', $voucher),
+                        'print_url' => route('vouchers.print', $voucher),
                     ]);
                 }
 

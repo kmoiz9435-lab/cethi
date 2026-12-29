@@ -672,7 +672,13 @@
                         <tbody>
                         @forelse($insuranceByCompany as $ic)
                             <tr>
-                                <td><strong>{{ $ic['company'] }}</strong></td>
+                                <td>
+                                    @if(!empty($ic['company']) && $ic['company'] !== 'Direct / Unassigned')
+                                        <a class="link" href="{{ route($baseRoute ?? 'ledgers', ['tab' => 'insurance', 'q' => $ic['company']]) }}"><strong>{{ $ic['company'] }}</strong></a>
+                                    @else
+                                        <strong>{{ $ic['company'] }}</strong>
+                                    @endif
+                                </td>
                                 <td class="text-center">{{ $ic['jobs'] }}</td>
                                 <td class="text-end num">{{ pkr($ic['assessable_value']) }}</td>
                                 <td class="text-end num"><strong>{{ pkr($ic['total_insurance']) }}</strong></td>
@@ -702,22 +708,31 @@
                             <th class="text-end">Insurance Amount</th>
                             <th class="text-center">Comm %</th>
                             <th class="text-end">Commission Payable</th>
+                            <th class="no-print text-end">Action</th>
                         </tr>
                         </thead>
                         <tbody>
                         @forelse($insuranceOrders as $io)
                             <tr>
-                                <td><strong>{{ $io->order_no }}</strong></td>
-                                <td>{{ $io->customer->name ?? '-' }}</td>
-                                <td>{{ $io->insurance_company ?: '-' }}</td>
+                                <td><a class="link" href="{{ route('job-orders.show', $io) }}"><strong>{{ $io->order_no }}</strong></a></td>
+                                <td>@if($io->customer)<a class="link" href="{{ route($baseRoute ?? 'ledgers', ['tab' => 'customers', 'customer_id' => $io->customer->id]) }}">{{ $io->customer->name }}</a>@else - @endif</td>
+                                <td>@if($io->insurance_company)<a class="link" href="{{ route($baseRoute ?? 'ledgers', ['tab' => 'insurance', 'q' => $io->insurance_company]) }}">{{ $io->insurance_company }}</a>@else - @endif</td>
                                 <td>{{ $io->order_date ?: '-' }}</td>
                                 <td class="text-end num">{{ pkr($io->assessable_value ?? 0) }}</td>
                                 <td class="text-end num"><strong>{{ pkr($io->insurance ?? 0) }}</strong></td>
                                 <td class="text-center num">{{ number_format($io->insurance_commission_percent ?? 0, 2) }}%</td>
                                 <td class="text-end num" style="color:#0f766e;"><strong>{{ pkr($io->insurance_commission_amount ?? 0) }}</strong></td>
+                                <td class="no-print text-end">
+                                    <div class="row-actions" style="justify-content:flex-end">
+                                        <a class="btn btn-outline btn-icon btn-sm" href="{{ route('job-orders.print', $io) }}" target="_blank" title="Print">@include('partials.icon', ['name' => 'print'])</a>
+                                        @if(auth()->user()->canEdit())
+                                            <a class="btn btn-outline btn-icon btn-sm" href="{{ route('job-orders.edit', $io) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>
+                                        @endif
+                                    </div>
+                                </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="empty-row">Koi record nahi mila.</td></tr>
+                            <tr><td colspan="9" class="empty-row">Koi record nahi mila.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
@@ -849,23 +864,32 @@
                             <th class="text-end">DO Payment</th>
                             <th class="text-end">Refunded</th>
                             <th class="text-end">Outstanding</th>
+                            <th class="no-print text-end">Action</th>
                         </tr>
                         </thead>
                         <tbody>
                         @forelse($shippingLineDeposits as $d)
                             <tr>
                                 <td class="nowrap">{{ fmt_date($d->deposit_date) }}</td>
-                                <td class="strong">{{ $d->shippingLine->name ?? '-' }}</td>
+                                <td class="strong">@if($d->shippingLine)<a class="link" href="{{ route($baseRoute ?? 'ledgers', ['tab' => 'shipping_lines', 'shipping_line_id' => $d->shippingLine->id]) }}">{{ $d->shippingLine->name }}</a>@else - @endif</td>
                                 <td>@if($d->jobOrder)<a class="link" href="{{ route('job-orders.show', $d->jobOrder) }}">{{ $d->jobOrder->order_no }}</a>@else - @endif</td>
-                                <td>{{ $d->jobOrder?->customer?->name ?? '-' }}</td>
+                                <td>@if($d->jobOrder?->customer)<a class="link" href="{{ route($baseRoute ?? 'ledgers', ['tab' => 'customers', 'customer_id' => $d->jobOrder->customer->id]) }}">{{ $d->jobOrder->customer->name }}</a>@else - @endif</td>
                                 <td>{{ $d->container_no ?: '-' }}</td>
                                 <td class="text-end num">{{ pkr($d->deposit_amount) }}</td>
                                 <td class="text-end num">{{ pkr($d->jobOrder?->do_payment_amount ?? 0) }}</td>
                                 <td class="text-end num v-green">{{ pkr($d->refund_amount) }}</td>
                                 <td class="text-end num strong {{ $d->outstanding() > 0 ? 'v-red' : 'v-green' }}">{{ pkr($d->outstanding()) }}</td>
+                                <td class="no-print text-end">
+                                    <div class="row-actions" style="justify-content:flex-end">
+                                        <a class="btn btn-outline btn-icon btn-sm" href="{{ route('deposits.print', $d) }}" target="_blank" title="Print">@include('partials.icon', ['name' => 'print'])</a>
+                                        @if(auth()->user()->canEdit())
+                                            <a class="btn btn-outline btn-icon btn-sm" href="{{ route('deposits.edit', $d) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>
+                                        @endif
+                                    </div>
+                                </td>
                             </tr>
                         @empty
-                            <tr><td colspan="9" class="empty-row">Koi shipping line record nahi mila.</td></tr>
+                            <tr><td colspan="10" class="empty-row">Koi shipping line record nahi mila.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
@@ -894,6 +918,7 @@
                                 <th class="text-end">Debit</th>
                                 <th class="text-end">Credit</th>
                                 <th class="text-end">Balance</th>
+                                <th class="no-print text-end">Action</th>
                             </tr>
                             </thead>
                             <tbody>
@@ -906,9 +931,19 @@
                                     <td class="text-end num">{{ $entry['debit'] > 0 ? number_format($entry['debit'], 2) : '-' }}</td>
                                     <td class="text-end num v-green">{{ $entry['credit'] > 0 ? number_format($entry['credit'], 2) : '-' }}</td>
                                     <td class="text-end num strong {{ $entry['balance'] > 0 ? 'v-red' : ($entry['balance'] < 0 ? 'v-blue' : '') }}">{{ number_format($entry['balance'], 2) }}</td>
+                                    <td class="no-print text-end">
+                                        <div class="row-actions" style="justify-content:flex-end">
+                                            @if(!empty($entry['print_url']))
+                                                <a class="btn btn-outline btn-icon btn-sm" href="{{ $entry['print_url'] }}" target="_blank" title="Print">@include('partials.icon', ['name' => 'print'])</a>
+                                            @endif
+                                            @if(auth()->user()->canEdit() && !empty($entry['edit_url']))
+                                                <a class="btn btn-outline btn-icon btn-sm" href="{{ $entry['edit_url'] }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>
+                                            @endif
+                                        </div>
+                                    </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="7" class="empty-row">Is customer ke liye koi ledger entry nahi.</td></tr>
+                                <tr><td colspan="8" class="empty-row">Is customer ke liye koi ledger entry nahi.</td></tr>
                             @endforelse
                             </tbody>
                             <tfoot>
@@ -917,6 +952,7 @@
                                 <td class="text-end num strong">{{ number_format($ledgerTotals['totalDebit'], 2) }}</td>
                                 <td class="text-end num strong">{{ number_format($ledgerTotals['totalCredit'], 2) }}</td>
                                 <td class="text-end num strong {{ $ledgerTotals['balance'] > 0 ? 'v-red' : ($ledgerTotals['balance'] < 0 ? 'v-blue' : '') }}">{{ number_format($ledgerTotals['balance'], 2) }}</td>
+                                <td class="no-print"></td>
                             </tr>
                             </tfoot>
                         </table>
@@ -946,7 +982,7 @@
                         @forelse($customers as $c)
                             @php $bal = (float) $c->billed - (float) $c->received; @endphp
                             <tr>
-                                <td><a class="link" href="{{ route('customers.show', $c) }}">{{ $c->name }}</a></td>
+                                <td><a class="link" href="{{ route($baseRoute ?? 'ledgers', ['tab' => 'customers', 'customer_id' => $c->id]) }}"><strong>{{ $c->name }}</strong></a></td>
                                 <td>
                                     @forelse($c->jobOrders as $jo)
                                         <div style="font-size:12px;white-space:nowrap;">
@@ -1382,7 +1418,14 @@
                                 <td class="text-end num">{{ pkr($commEarned) }}</td>
                                 <td class="text-end num v-green">{{ pkr($commPaid) }}</td>
                                 <td class="text-end num {{ $commPayable > 0 ? 'v-red' : 'v-green' }}"><strong>{{ pkr($commPayable) }}</strong></td>
-                                <td class="no-print"><a class="btn btn-outline btn-sm" href="{{ route('investors.show', $inv) }}">View Ledger</a></td>
+                                <td class="no-print">
+                                    <div class="row-actions" style="justify-content:flex-end">
+                                        <a class="btn btn-outline btn-sm" href="{{ route('investors.show', $inv) }}">View Ledger</a>
+                                        @if(auth()->user()->canEdit())
+                                            <a class="btn btn-outline btn-icon btn-sm" href="{{ route('investors.edit', $inv) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>
+                                        @endif
+                                    </div>
+                                </td>
                             </tr>
                         @empty
                             <tr><td colspan="8" class="empty-row">Koi investor nahi.</td></tr>

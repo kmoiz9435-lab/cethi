@@ -49,7 +49,7 @@
                     @forelse($transports as $tr)
                         <tr>
                             <td class="muted">{{ $transports->firstItem() + $loop->index }}</td>
-                            <td class="strong">{{ $tr->transport_name }}</td>
+                            <td class="strong"><a class="link" href="{{ route('ledgers', ['tab' => 'transport', 'transport_name' => $tr->transport_name]) }}">{{ $tr->transport_name }}</a></td>
                             <td>{{ $tr->transport_phone ?: '-' }}</td>
                             <td>{{ $tr->transport_address ?: '-' }}</td>
                             <td>{{ $tr->notes ?: '-' }}</td>
