@@ -503,12 +503,7 @@ class ReportController extends Controller
 
         if ($tab === 'transport') {
             $trQuery = \App\Models\Transport::with(['vehicle', 'jobOrder.customer'])
-                ->where(function ($w) {
-                    $w->where(function ($sub) {
-                        $sub->whereNotNull('transport_name')
-                            ->whereRaw("TRIM(transport_name) != ''");
-                    })->orWhereRaw('(COALESCE(fare_amount, 0) + COALESCE(diesel_amount, 0) + COALESCE(other_expense, 0)) > 0');
-                })
+                ->whereRaw('(COALESCE(fare_amount, 0) + COALESCE(diesel_amount, 0) + COALESCE(other_expense, 0)) > 0')
                 ->orderByDesc('trip_date');
             if ($request->filled('transport_name')) {
                 $transportName = strtolower(trim((string) $request->query('transport_name')));
