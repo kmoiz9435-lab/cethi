@@ -77,11 +77,6 @@
                             <label for="expense_date">Date <span class="req">*</span></label>
                             <input type="date" id="expense_date" name="expense_date" required value="{{ old('expense_date', now()->toDateString()) }}">
                         </div>
-
-                        <div class="field">
-                            <label for="port_invoice">Port Invoice # (Optional)</label>
-                            <input type="text" id="port_invoice" name="port_invoice" value="{{ old('port_invoice') }}" placeholder="e.g. PI-12345">
-                        </div>
                     </div>
 
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">

@@ -56,7 +56,6 @@ class ExpenseController extends Controller
                 'staff_id' => ['nullable', 'exists:staff,id'],
                 'job_order_id' => ['nullable', 'exists:job_orders,id'],
                 'expense_date' => ['required', 'date'],
-                'port_invoice' => ['nullable', 'string', 'max:120'],
             ]);
 
             $rows = collect($request->input('items', []))
@@ -90,13 +89,9 @@ class ExpenseController extends Controller
                 }
             }
 
-            $portInv = trim((string) ($header['port_invoice'] ?? ''));
             $createdCount = 0;
             foreach ($rows as $row) {
                 $desc = $row['description'];
-                if ($portInv !== '') {
-                    $desc = trim("Port Inv: {$portInv}" . ($desc !== '' ? " — {$desc}" : ''));
-                }
                 $expense = Expense::create([
                     'expense_no' => next_number(Expense::class, 'expense_no', 'EX'),
                     'category' => $row['category'],

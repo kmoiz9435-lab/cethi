@@ -70,7 +70,12 @@
                                     <td class="text-end num v-red">{{ pkr($ss['spent']) }}</td>
                                     <td class="text-end num strong {{ $ss['outstanding'] > 0 ? 'v-blue' : ($ss['outstanding'] < 0 ? 'v-red' : 'muted') }}">{{ pkr($ss['outstanding']) }}</td>
                                     <td class="no-print text-end">
-                                        <a href="{{ route('staff.portal', ['staff_id' => $ss['id']]) }}#staff-ledger" class="btn btn-outline btn-sm">View Ledger</a>
+                                        <div class="row-actions" style="justify-content:flex-end">
+                                            <a href="{{ route('staff.portal', ['staff_id' => $ss['id']]) }}#staff-ledger" class="btn btn-outline btn-sm">View Ledger</a>
+                                            @if(auth()->user()->canEdit())
+                                                <a href="{{ route('staff.edit', $ss['id']) }}" class="btn btn-outline btn-icon btn-sm" title="Edit Staff">@include('partials.icon', ['name' => 'edit'])</a>
+                                            @endif
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach
@@ -112,6 +117,7 @@
                             <th class="text-end">Credit (+)</th>
                             <th class="text-end">Debit (-)</th>
                             <th class="text-end">Balance</th>
+                            <th class="no-print text-end">Action</th>
                         </tr>
                         </thead>
                         <tbody>
@@ -140,9 +146,19 @@
                                 <td class="text-end num" style="color:#059669;">{{ $row['plus'] > 0 ? pkr($row['plus']) : '-' }}</td>
                                 <td class="text-end num" style="color:#dc2626;">{{ $row['minus'] > 0 ? pkr($row['minus']) : '-' }}</td>
                                 <td class="text-end num"><strong>{{ pkr($row['balance']) }}</strong></td>
+                                <td class="no-print text-end">
+                                    <div class="row-actions" style="justify-content:flex-end">
+                                        @if(!empty($row['print_url']))
+                                            <a class="btn btn-outline btn-icon btn-sm" href="{{ $row['print_url'] }}" target="_blank" title="Print">@include('partials.icon', ['name' => 'print'])</a>
+                                        @endif
+                                        @if(auth()->user()->canEdit() && !empty($row['edit_url']))
+                                            <a class="btn btn-outline btn-icon btn-sm" href="{{ $row['edit_url'] }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>
+                                        @endif
+                                    </div>
+                                </td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="empty-row">Is filter mein koi ledger entry nahi hai.</td></tr>
+                            <tr><td colspan="8" class="empty-row">Is filter mein koi ledger entry nahi hai.</td></tr>
                         @endforelse
                         </tbody>
                         @if($shownLedger->count())
@@ -152,6 +168,7 @@
                                 <td class="text-end num v-green">{{ pkr($shownLedger->sum('plus')) }}</td>
                                 <td class="text-end num v-red">{{ pkr($shownLedger->sum('minus')) }}</td>
                                 <td class="text-end num strong">{{ pkr($balance) }}</td>
+                                <td class="no-print"></td>
                             </tr>
                             </tfoot>
                         @endif

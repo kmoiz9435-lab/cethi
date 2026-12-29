@@ -31,7 +31,21 @@ class StaffPortalController extends Controller
             $expenses = $member->expenses()->with('jobOrder')->get();
 
             $entries = collect();
+            $voucherNos = $payments->map(function ($p) {
+                if (preg_match('/Voucher\s+([A-Z0-9-]+)/i', (string) $p->notes, $m)) {
+                    return $m[1];
+                }
+                return null;
+            })->filter()->unique()->values();
+            $linkedVouchers = $voucherNos->isNotEmpty()
+                ? \App\Models\Voucher::whereIn('voucher_no', $voucherNos)->get()->keyBy('voucher_no')
+                : collect();
+
             foreach ($payments as $p) {
+                $linkedVoucher = null;
+                if (preg_match('/Voucher\s+([A-Z0-9-]+)/i', (string) $p->notes, $m)) {
+                    $linkedVoucher = $linkedVouchers->get($m[1]);
+                }
                 $entries->push([
                     'date' => $p->pay_date,
                     'sort_id' => $p->id,
@@ -41,6 +55,8 @@ class StaffPortalController extends Controller
                     'job_order' => null,
                     'plus' => (float) $p->amount,
                     'minus' => 0.0,
+                    'edit_url' => $linkedVoucher ? route('vouchers.edit', $linkedVoucher) : route('staff.show', $member),
+                    'print_url' => $linkedVoucher ? route('vouchers.print', $linkedVoucher) : null,
                 ]);
             }
 
@@ -54,6 +70,8 @@ class StaffPortalController extends Controller
                     'job_order' => $e->jobOrder?->order_no,
                     'plus' => 0.0,
                     'minus' => (float) $e->amount,
+                    'edit_url' => route('expenses.edit', $e),
+                    'print_url' => route('expenses.print-one', $e),
                 ]);
             }
 

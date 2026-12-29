@@ -459,88 +459,375 @@
                 </div>
 
                 <div class="stage-panel" data-stage="5" style="display:none;">
-                    <p style="margin-bottom:10px;color:#6b7280;font-size:0.9rem;">Final Summary (Excel View — kis ke paas kya aur kitna commission/amount hai):</p>
-                    <div class="table-wrap">
-                        <table class="tbl" style="border:1px solid #e2e7f0;font-size:12.5px;">
-                            <thead>
-                                <tr>
-                                    <th>Party / Account</th>
-                                    <th>Category</th>
-                                    <th>Details</th>
-                                    <th class="text-end">Amount (PKR)</th>
-                                </tr>
-                            </thead>
-                            <tbody id="final-summary-body"></tbody>
-                            <tfoot id="final-summary-foot"></tfoot>
-                        </table>
+                    @php
+                        $fvDep = $order->exists ? $order->deposits->first() : null;
+                        $fvTr = $order->exists ? $order->transports->first() : null;
+                        $fvPe = $order->exists ? $order->portEntries->first() : null;
+                        $fvPortTotal = $order->exists ? (float) $order->portEntries->sum('charges') : 0.0;
+                        $fvOtherExp = $order->exists ? (float) $order->expenses->sum('amount') : 0.0;
+                        $fvContainers = $order->exists
+                            ? array_values(array_filter(array_map('trim', explode(',', (string) ($order->container_no ?: ($fvDep?->container_no ?? ''))))))
+                            : [];
+                        $fvTrList = $order->exists ? $order->transports->values() : collect();
+                        $fvRowCount = max(8, count($fvContainers), $fvTrList->count());
+                        $fvPnlTotal = $order->exists ? (float) ($order->total_amount ?? 0) : 0.0;
+                        $fvPnlCost = $order->exists ? (float) $order->totalCost() : 0.0;
+                        $fvPnlNet = $order->exists ? (float) $order->profit() : 0.0;
+                    @endphp
+                    <style>
+                        .fv-wrap { margin-top: 4px; }
+                        .fv-actions { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 10px; }
+                        .fv-sheet {
+                            max-width: 860px;
+                            margin: 0 auto;
+                            background: #fff;
+                            border: 1.5px solid #111827;
+                            padding: 20px 24px 22px;
+                            font-family: Arial, Helvetica, sans-serif;
+                            color: #111827;
+                            font-size: 12px;
+                        }
+                        .fv-sheet-header {
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: flex-start;
+                            border-bottom: 2px solid #111827;
+                            padding-bottom: 8px;
+                            margin-bottom: 12px;
+                        }
+                        .fv-brand h3 {
+                            margin: 0;
+                            font-size: 20px;
+                            letter-spacing: 0.4px;
+                            text-transform: uppercase;
+                            color: #0f172a;
+                        }
+                        .fv-brand .fv-subtitle {
+                            margin: 2px 0 0;
+                            font-size: 13px;
+                            font-style: italic;
+                            font-weight: 600;
+                            color: #334155;
+                        }
+                        .fv-phones {
+                            text-align: right;
+                            font-size: 11px;
+                            line-height: 1.45;
+                            font-weight: 600;
+                            color: #111827;
+                            white-space: nowrap;
+                        }
+                        .fv-line-row { display: flex; gap: 14px; margin-bottom: 9px; align-items: baseline; flex-wrap: wrap; }
+                        .fv-f { display: flex; align-items: baseline; gap: 5px; flex: 1; min-width: 180px; }
+                        .fv-f.w-40 { flex: 0.8; }
+                        .fv-f.w-60 { flex: 1.2; }
+                        .fv-lbl { font-weight: 700; white-space: nowrap; font-size: 11.5px; }
+                        .fv-val {
+                            flex: 1;
+                            border-bottom: 1px solid #111827;
+                            padding: 0 4px 1px;
+                            min-height: 16px;
+                            font-weight: 600;
+                            color: #0f172a;
+                            white-space: nowrap;
+                            overflow: hidden;
+                            text-overflow: ellipsis;
+                        }
+                        .fv-val.short { flex: 0 0 82px; min-width: 70px; }
+                        .fv-two-cols {
+                            display: grid;
+                            grid-template-columns: 1fr 1fr;
+                            gap: 18px;
+                            margin-top: 10px;
+                            border-top: 1.5px solid #111827;
+                            border-bottom: 1.5px solid #111827;
+                            padding: 12px 0 8px;
+                        }
+                        .fv-col-box { display: flex; flex-direction: column; gap: 8px; }
+                        .fv-col-box.left { border-right: 1px solid #94a3b8; padding-right: 16px; }
+                        .fv-ctbl { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 11.5px; }
+                        .fv-ctbl th { text-align: left; padding: 6px; border-bottom: 1.5px solid #111827; font-weight: 700; background: #f8fafc; }
+                        .fv-ctbl td { padding: 6px; border-bottom: 1px solid #334155; height: 25px; font-weight: 600; }
+                        .fv-ctbl th.idx, .fv-ctbl td.idx { width: 28px; text-align: center; }
+                        .fv-footer-rows { margin-top: 14px; display: flex; flex-direction: column; gap: 9px; }
+                        .fv-pnl-bar {
+                            margin-top: 12px;
+                            border-top: 1.5px solid #111827;
+                            padding-top: 8px;
+                            display: grid;
+                            grid-template-columns: repeat(3, 1fr);
+                            gap: 10px;
+                            font-size: 11.5px;
+                        }
+                        .fv-pnl-box {
+                            border: 1px solid #cbd5e1;
+                            border-radius: 4px;
+                            padding: 6px 10px;
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: center;
+                            background: #f8fafc;
+                        }
+                        .fv-pnl-box span { font-weight: 700; color: #334155; }
+                        .fv-pnl-box b { font-size: 12.5px; color: #0f172a; }
+                        .fv-pnl-box.profit b { color: #059669; }
+                        .fv-pnl-box.loss b { color: #dc2626; }
+                        @media (max-width: 768px) {
+                            .fv-two-cols { grid-template-columns: 1fr; }
+                            .fv-col-box.left { border-right: none; padding-right: 0; border-bottom: 1px solid #94a3b8; padding-bottom: 10px; }
+                            .fv-pnl-bar { grid-template-columns: 1fr; }
+                        }
+                    </style>
+
+                    <div class="fv-wrap">
+                        @if($order->exists)
+                            <div class="fv-actions no-print">
+                                <a href="{{ route('job-orders.print', $order) }}" target="_blank" class="btn btn-dark btn-sm">Print / Save as PDF</a>
+                            </div>
+                        @endif
+
+                        <div class="fv-sheet">
+                            <div class="fv-sheet-header">
+                                <div class="fv-brand">
+                                    <h3>MYM ENTERPRISES / SETHI BROTHERS</h3>
+                                    <div class="fv-subtitle">Custom Clearing &amp; Forwarding Agent</div>
+                                </div>
+                                <div class="fv-phones">
+                                    Ph: 0346-2008205<br>
+                                    0313-2037937
+                                </div>
+                            </div>
+
+                            <div class="fv-line-row">
+                                <div class="fv-f w-40"><span class="fv-lbl">File No.</span><span class="fv-val" id="fv_order_no">{{ $order->order_no ?? '' }}</span></div>
+                                <div class="fv-f w-60"><span class="fv-lbl">Border Agent</span><span class="fv-val" id="fv_border_agent">{{ $order->border_agent ?: '' }}</span></div>
+                            </div>
+                            <div class="fv-line-row">
+                                <div class="fv-f w-40"><span class="fv-lbl">D/o Received on</span><span class="fv-val" id="fv_do_received">{{ ($order->do_status ?? 'pending') === 'received' ? ($order->do_payment_date ? fmt_date($order->do_payment_date) : 'Received') : '' }}</span></div>
+                                <div class="fv-f w-60"><span class="fv-lbl">Consignee</span><span class="fv-val" id="fv_consignee">{{ $order->consignee_name ?: ($order->customer->name ?? '') }}</span></div>
+                            </div>
+                            <div class="fv-line-row">
+                                <div class="fv-f w-40"><span class="fv-lbl">NOC Valid</span><span class="fv-val"></span></div>
+                                <div class="fv-f w-60"><span class="fv-lbl">Address</span><span class="fv-val" id="fv_address">{{ $order->customer->address ?? '' }}</span></div>
+                            </div>
+                            <div class="fv-line-row">
+                                <div class="fv-f w-40"><span class="fv-lbl">No. of Pkgs</span><span class="fv-val" id="fv_no_of_packages">{{ $order->no_of_packages ?: '' }}</span></div>
+                                <div class="fv-f"><span class="fv-lbl">Description</span><span class="fv-val" id="fv_description">{{ $order->description ?: '' }}</span></div>
+                                <div class="fv-f w-40"><span class="fv-lbl">Prepaid by</span><span class="fv-val" id="fv_prepaid_by">{{ $order->customer->name ?? '' }}</span></div>
+                            </div>
+
+                            <div class="fv-two-cols">
+                                <div class="fv-col-box left">
+                                    <div class="fv-f"><span class="fv-lbl">Documents Rece. Dt</span><span class="fv-val" id="fv_doc_rece_dt">{{ $order->document_received_date ? fmt_date($order->document_received_date) : '' }}</span></div>
+                                    <div class="fv-f"><span class="fv-lbl">Original/Surrender Rece. On</span><span class="fv-val"></span></div>
+                                    <div class="fv-f">
+                                        <span class="fv-lbl">B/L No.</span><span class="fv-val" id="fv_bl_no">{{ $order->bl_no ?: '' }}</span>
+                                        <span class="fv-lbl">DT</span><span class="fv-val short" id="fv_order_date">{{ $order->order_date ? fmt_date($order->order_date) : '' }}</span>
+                                    </div>
+                                    <div class="fv-f"><span class="fv-lbl">Shipping Co. Name</span><span class="fv-val" id="fv_shipping_line">{{ $fvDep?->shippingLine?->name ?? '' }}</span></div>
+                                    <div class="fv-f">
+                                        <span class="fv-lbl">D/O INV Rs.</span><span class="fv-val" id="fv_do_amt">{{ (float)($order->do_payment_amount ?? 0) > 0 ? number_format($order->do_payment_amount, 0) : '' }}</span>
+                                        <span class="fv-lbl">DT</span><span class="fv-val short" id="fv_do_dt">{{ $order->do_payment_date ? fmt_date($order->do_payment_date) : '' }}</span>
+                                    </div>
+                                    <div class="fv-f">
+                                        <span class="fv-lbl">Lolo Inv Rs.</span><span class="fv-val"></span>
+                                        <span class="fv-lbl">DT</span><span class="fv-val short"></span>
+                                    </div>
+                                    <div class="fv-f">
+                                        <span class="fv-lbl">S/D Rs.</span><span class="fv-val" id="fv_sd_amt">{{ $fvDep && (float)$fvDep->deposit_amount > 0 ? number_format($fvDep->deposit_amount, 0) : '' }}</span>
+                                        <span class="fv-lbl">DT</span><span class="fv-val short" id="fv_sd_dt">{{ $fvDep?->deposit_date ? fmt_date($fvDep->deposit_date) : '' }}</span>
+                                    </div>
+                                    <div class="fv-f"><span class="fv-lbl">A/C of</span><span class="fv-val" id="fv_ac_of">{{ $fvDep ? ($fvDep->paid_by === 'investor' ? ($fvDep->investor->name ?? 'Investor') : 'Office') : '' }}</span></div>
+                                    <div class="fv-f">
+                                        <span class="fv-lbl">Case Sub</span><span class="fv-val"></span>
+                                        <span class="fv-lbl">DT</span><span class="fv-val short"></span>
+                                    </div>
+                                    <div class="fv-f">
+                                        <span class="fv-lbl">Detention Amount Rs.</span><span class="fv-val">{{ $fvDep && (float)($fvDep->detention_amount ?? 0) > 0 ? number_format($fvDep->detention_amount, 0) : '' }}</span>
+                                        <span class="fv-lbl">DT</span><span class="fv-val short"></span>
+                                    </div>
+                                    <div class="fv-f"><span class="fv-lbl">Free Days</span><span class="fv-val" id="fv_free_days">{{ $order->free_days ?: '' }}</span></div>
+                                    <div class="fv-f">
+                                        <span class="fv-lbl">Rece Refund Rs.</span><span class="fv-val">{{ $fvDep && (float)($fvDep->refund_amount ?? 0) > 0 ? number_format($fvDep->refund_amount, 0) : '' }}</span>
+                                        <span class="fv-lbl">DT</span><span class="fv-val short">{{ $fvDep?->refund_date ? fmt_date($fvDep->refund_date) : '' }}</span>
+                                    </div>
+                                    <div class="fv-f"><span class="fv-lbl">Carrier</span><span class="fv-val" id="fv_carrier">{{ $fvTr?->transport_name ?? '' }}</span></div>
+                                </div>
+
+                                <div class="fv-col-box">
+                                    <div class="fv-f">
+                                        <span class="fv-lbl">Vessel Name</span><span class="fv-val" id="fv_vessel">{{ $order->vessel_name ?: '' }}</span>
+                                        <span class="fv-lbl">ETA Dt</span><span class="fv-val short" id="fv_eta">{{ $order->vessel_eta ? fmt_date($order->vessel_eta) : '' }}</span>
+                                    </div>
+                                    <div class="fv-f">
+                                        <span class="fv-lbl">IGM#</span><span class="fv-val"></span>
+                                        <span class="fv-lbl">Dt</span><span class="fv-val short"></span>
+                                    </div>
+                                    <div class="fv-f">
+                                        <span class="fv-lbl">Index #</span><span class="fv-val"></span>
+                                        <span class="fv-lbl">Arrival</span><span class="fv-val short"></span>
+                                    </div>
+                                    <div class="fv-f">
+                                        <span class="fv-lbl">ATTI No</span><span class="fv-val" id="fv_gd_no">{{ $order->gd_no ?: '' }}</span>
+                                        <span class="fv-lbl">Dt</span><span class="fv-val short" id="fv_gd_dt">{{ $order->gd_date ? fmt_date($order->gd_date) : '' }}</span>
+                                    </div>
+                                    <div class="fv-f"><span class="fv-lbl">Insurance Co.</span><span class="fv-val" id="fv_ins_co">{{ $order->insurance_company ?: '' }}</span></div>
+                                    <div class="fv-f">
+                                        <span class="fv-lbl">INSS Amount Rs.</span><span class="fv-val" id="fv_ins_amt">{{ (float)($order->insurance_commission_amount ?? 0) > 0 ? number_format($order->insurance_commission_amount, 0) : '' }}</span>
+                                        <span class="fv-lbl">Dt</span><span class="fv-val short"></span>
+                                    </div>
+                                    <div class="fv-f">
+                                        <span class="fv-lbl">Port Inv Rs.</span><span class="fv-val" id="fv_port_amt">{{ $fvPortTotal > 0 ? number_format($fvPortTotal, 0) : '' }}</span>
+                                        <span class="fv-lbl">Dt</span><span class="fv-val short">{{ $fvPe?->entry_date ? fmt_date($fvPe->entry_date) : '' }}</span>
+                                    </div>
+                                    <div class="fv-f"><span class="fv-lbl">Over Weight</span><span class="fv-val" id="fv_weight">{{ $order->gd_weight ?: '' }}</span></div>
+                                    <div class="fv-f"><span class="fv-lbl">Exa Exp:</span><span class="fv-val">{{ (float)($order->custom_expense ?? 0) > 0 ? number_format($order->custom_expense, 0) : '' }}</span></div>
+                                    <div class="fv-f"><span class="fv-lbl">Labour Exp</span><span class="fv-val"></span></div>
+                                    <div class="fv-f"><span class="fv-lbl">Other Exp</span><span class="fv-val">{{ $fvOtherExp > 0 ? number_format($fvOtherExp, 0) : '' }}</span></div>
+                                    <div class="fv-f"><span class="fv-lbl">Documents Req</span><span class="fv-val"></span></div>
+                                </div>
+                            </div>
+
+                            <table class="fv-ctbl">
+                                <thead>
+                                    <tr>
+                                        <th class="idx">#</th>
+                                        <th>Containers No.</th>
+                                        <th>Vehicle</th>
+                                        <th>Driver/Mob</th>
+                                        <th>CY/Date</th>
+                                        <th>R/Date</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="fv_containers_body">
+                                    @for($i = 0; $i < $fvRowCount; $i++)
+                                        @php
+                                            $rowTr = $fvTrList->get($i);
+                                            $cNo = $fvContainers[$i] ?? '';
+                                            $veh = $rowTr?->vehicle?->vehicle_no ?? '';
+                                            $drv = '';
+                                            if ($rowTr) {
+                                                $drvName = ($rowTr->driver_name && $rowTr->driver_name !== 'TBD') ? $rowTr->driver_name : '';
+                                                $drv = trim($drvName . ($rowTr->driver_phone ? ' / ' . $rowTr->driver_phone : ''));
+                                            }
+                                            $cyDate = $rowTr?->trip_date ? fmt_date($rowTr->trip_date) : '';
+                                        @endphp
+                                        <tr>
+                                            <td class="idx">{{ $i + 1 }}</td>
+                                            <td>{{ $cNo }}</td>
+                                            <td>{{ $veh }}</td>
+                                            <td>{{ $drv }}</td>
+                                            <td>{{ $cyDate }}</td>
+                                            <td></td>
+                                        </tr>
+                                    @endfor
+                                </tbody>
+                            </table>
+
+                            <div class="fv-footer-rows">
+                                <div class="fv-line-row">
+                                    <div class="fv-f"><span class="fv-lbl">DOC Date:</span><span class="fv-val" id="fv_footer_doc_date">{{ $order->document_received_date ? fmt_date($order->document_received_date) : '' }}</span></div>
+                                    <div class="fv-f"><span class="fv-lbl">CBC Date:</span><span class="fv-val"></span></div>
+                                </div>
+                                <div class="fv-line-row">
+                                    <div class="fv-f w-40"><span class="fv-lbl">Bill No.</span><span class="fv-val" id="fv_bill_no">{{ $order->order_no ?? '' }}</span></div>
+                                    <div class="fv-f w-60"><span class="fv-lbl">Dt:</span><span class="fv-val short" id="fv_bill_dt">{{ $order->order_date ? fmt_date($order->order_date) : '' }}</span></div>
+                                </div>
+                            </div>
+
+                            <div class="fv-pnl-bar">
+                                <div class="fv-pnl-box"><span>Total Bill</span><b id="fv_pnl_bill">{{ pkr($fvPnlTotal) }}</b></div>
+                                <div class="fv-pnl-box"><span>Total Cost</span><b id="fv_pnl_cost">{{ pkr($fvPnlCost) }}</b></div>
+                                <div class="fv-pnl-box {{ $fvPnlNet >= 0 ? 'profit' : 'loss' }}" id="fv_pnl_net_box">
+                                    <span id="fv_pnl_net_lbl">{{ $fvPnlNet >= 0 ? 'Net Profit' : 'Net Loss' }}</span>
+                                    <b id="fv_pnl_net">{{ pkr($fvPnlNet) }}</b>
+                                </div>
+                            </div>
+                        </div>
                     </div>
+
                     <script>
                         function refreshFinalSummary() {
-                            const num = (id) => parseFloat(document.getElementById(id)?.value || 0) || 0;
-                            const numByName = (name) => parseFloat(document.querySelector(`[name="${name}"]`)?.value || 0) || 0;
-                            const txt = (id) => {
+                            const val = (id) => {
                                 const el = document.getElementById(id);
-                                if (!el) return '-';
+                                if (!el) return '';
                                 if (el.tagName === 'SELECT') {
-                                    if (!el.value) return '-';
-                                    return el.options[el.selectedIndex]?.text || '-';
+                                    if (!el.value) return '';
+                                    const txt = (el.options[el.selectedIndex]?.text || '').trim();
+                                    return txt.startsWith('—') ? '' : txt;
                                 }
-                                return el.value.trim() || '-';
+                                return (el.value || '').trim();
                             };
-                            const fmt = (v) => 'PKR ' + Number(v).toLocaleString('en-US', {minimumFractionDigits: 0, maximumFractionDigits: 2});
+                            const set = (id, text) => {
+                                const el = document.getElementById(id);
+                                if (el && text !== null && text !== undefined) el.textContent = text;
+                            };
+                            const fmtD = (iso) => {
+                                if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '';
+                                const [y, m, d] = iso.split('-');
+                                const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+                                return `${parseInt(d,10)} ${months[parseInt(m,10)-1]} ${y}`;
+                            };
+                            const fmtN = (v) => {
+                                const n = parseFloat(v || 0);
+                                return n > 0 ? Math.round(n).toLocaleString('en-US') : '';
+                            };
 
-                            const custName = txt('customer_id');
-                            const blNo = txt('bl_no');
-                            const jobTotal = num('qty') * num('rate');
-                            const duty = num('duty');
-
-                            const insComp = txt('insurance_company');
-                            const insPct = num('insurance_commission_percent');
-                            const insComm = duty * insPct / 100;
-
-                            const shipLine = txt('shipline_shipping_line_id');
-                            const doStatus = txt('do_status');
-                            const depAmt = num('shipline_deposit_amount');
-                            const paidBy = txt('shipline_paid_by');
-                            const invName = txt('shipline_investor_id');
-                            const invPct = num('shipline_investor_commission_pct');
-                            const invComm = (document.getElementById('shipline_paid_by')?.value === 'investor') ? (depAmt * invPct / 100) : 0;
-
-                            const trName = txt('transport_name');
-                            const trFare = num('transport_fare');
-                            const trDiesel = num('transport_diesel');
-                            const trTotal = trFare + trDiesel;
-
-                            const joContainers = Array.from(document.querySelectorAll('.jo-container-input')).map(i => i.value.trim()).filter(Boolean);
-                            const tvContainers = Array.from(document.querySelectorAll('.tv-container-input')).map(i => i.value.trim()).filter(Boolean);
-                            const containerNo = tvContainers.length
-                                ? tvContainers.join(', ')
-                                : (joContainers.length ? joContainers.join(', ') : txt('shipline_container_no'));
-
-                            const rows = [
-                                [custName, 'Customer (Job Order)', txt('description') + ' | BL: ' + blNo + ' | Container: ' + containerNo, jobTotal, true],
-                                ['Customs', 'Custom Duty (PKR) (Display Only)', 'GD: ' + txt('gd_no') + ' | Commodity: ' + txt('commodity'), duty, false],
-                                [insComp, 'Insurance Commission', fmt(duty) + ' @ ' + insPct + '%', insComm, true],
-                                [shipLine, 'Security Deposit (PKR)', 'DO Status: ' + doStatus + ' | Paid By: ' + paidBy + ' | Container: ' + containerNo + ' | Free Days: ' + txt('shipline_free_days'), depAmt, true],
-                            ];
-                            if (document.getElementById('shipline_paid_by')?.value === 'investor') {
-                                rows.push([invName, 'Investor Commission', fmt(depAmt) + ' @ ' + invPct + '%', invComm, true]);
+                            if (val('border_agent')) set('fv_border_agent', val('border_agent'));
+                            if (val('consignee_name')) set('fv_consignee', val('consignee_name'));
+                            if (val('customer_id')) {
+                                set('fv_prepaid_by', val('customer_id'));
+                                if (!val('consignee_name')) set('fv_consignee', val('customer_id'));
                             }
-                            rows.push(
-                                [trName, 'Transport', 'Gate Out: ' + txt('transport_gate_out_status') + ' | Fare (' + fmt(trFare) + ')', trTotal, true]
-                            );
+                            if (val('no_of_packages')) set('fv_no_of_packages', val('no_of_packages'));
+                            if (val('description')) set('fv_description', val('description'));
+                            if (val('document_received_date')) {
+                                set('fv_doc_rece_dt', fmtD(val('document_received_date')));
+                                set('fv_footer_doc_date', fmtD(val('document_received_date')));
+                            }
+                            if (val('bl_no')) set('fv_bl_no', val('bl_no'));
+                            if (val('order_date')) {
+                                set('fv_order_date', fmtD(val('order_date')));
+                                set('fv_bill_dt', fmtD(val('order_date')));
+                            }
+                            if (val('shipline_shipping_line_id')) set('fv_shipping_line', val('shipline_shipping_line_id'));
+                            if (val('do_status') === 'received') {
+                                set('fv_do_received', val('do_payment_date') ? fmtD(val('do_payment_date')) : 'Received');
+                            }
+                            if (val('do_payment_amount')) set('fv_do_amt', fmtN(val('do_payment_amount')));
+                            if (val('do_payment_date')) set('fv_do_dt', fmtD(val('do_payment_date')));
+                            if (val('shipline_deposit_amount')) set('fv_sd_amt', fmtN(val('shipline_deposit_amount')));
+                            if (val('shipline_deposit_date')) set('fv_sd_dt', fmtD(val('shipline_deposit_date')));
+                            if (val('shipline_paid_by')) {
+                                const pb = document.getElementById('shipline_paid_by')?.value;
+                                set('fv_ac_of', pb === 'investor' ? (val('shipline_investor_id') || 'Investor') : 'Office');
+                            }
+                            if (val('shipline_free_days')) set('fv_free_days', val('shipline_free_days'));
+                            if (val('transport_name')) set('fv_carrier', val('transport_name'));
+                            if (val('vessel_name')) set('fv_vessel', val('vessel_name'));
+                            if (val('vessel_eta')) set('fv_eta', fmtD(val('vessel_eta')));
+                            if (val('gd_no')) set('fv_gd_no', val('gd_no'));
+                            if (val('gd_date')) set('fv_gd_dt', fmtD(val('gd_date')));
+                            if (val('insurance_company')) set('fv_ins_co', val('insurance_company'));
+                            if (val('gd_weight')) set('fv_weight', val('gd_weight'));
 
-                            const body = document.getElementById('final-summary-body');
-                            const foot = document.getElementById('final-summary-foot');
-                            if (!body || !foot) return;
-
-                            let sumAmt = 0;
-                            body.innerHTML = rows.map(([p, c, d, a, includeInTotal]) => {
-                                if (includeInTotal) sumAmt += a;
-                                const amtCell = includeInTotal ? fmt(a) : `<span class="muted">${fmt(a)}</span>`;
-                                return `<tr><td><b>${p}</b></td><td>${c}</td><td class="muted">${d}</td><td class="text-end num">${amtCell}</td></tr>`;
-                            }).join('');
-                            foot.innerHTML = `<tr><td colspan="3" class="text-end">Total</td><td class="text-end num">${fmt(sumAmt)}</td></tr>`;
+                            const tvRows = Array.from(document.querySelectorAll('#transport-vehicles-list .tv-row'));
+                            if (tvRows.length) {
+                                const tbody = document.getElementById('fv_containers_body');
+                                if (tbody) {
+                                    const totalRows = Math.max(8, tvRows.length);
+                                    let html = '';
+                                    for (let i = 0; i < totalRows; i++) {
+                                        const r = tvRows[i];
+                                        const cNo = r?.querySelector('.tv-container-input')?.value?.trim() || '';
+                                        const veh = r?.querySelector('input[name$="[vehicle_no]"]')?.value?.trim() || '';
+                                        const ph = r?.querySelector('input[name$="[driver_phone]"]')?.value?.trim() || '';
+                                        const cy = r?.querySelector('.tv-loading-date')?.value?.trim() || '';
+                                        html += `<tr><td class="idx">${i + 1}</td><td>${cNo}</td><td>${veh}</td><td>${ph ? '/ ' + ph : ''}</td><td>${fmtD(cy)}</td><td></td></tr>`;
+                                    }
+                                    tbody.innerHTML = html;
+                                }
+                            }
                         }
                         document.querySelectorAll('.stage-tab').forEach(btn => {
                             btn.addEventListener('click', () => { if (btn.dataset.target === '5') refreshFinalSummary(); });

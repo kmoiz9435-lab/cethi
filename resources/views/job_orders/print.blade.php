@@ -159,10 +159,59 @@
             flex-direction: column;
             gap: 9px;
         }
+        .pnl-bar {
+            margin-top: 12px;
+            border-top: 1.5px solid #111827;
+            padding-top: 8px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            font-size: 11.5px;
+        }
+        .pnl-box {
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            padding: 6px 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f8fafc;
+        }
+        .pnl-box span { font-weight: 700; color: #334155; }
+        .pnl-box b { font-size: 12.5px; color: #0f172a; }
+        .pnl-box.profit b { color: #059669; }
+        .pnl-box.loss b { color: #dc2626; }
+        @page {
+            size: A4 portrait;
+            margin: 6mm;
+        }
         @media print {
-            body { background: #fff; padding: 0; }
+            html, body { background: #fff; padding: 0; margin: 0; font-size: 10.5px; }
             .no-print { display: none !important; }
-            .sheet { border: 1.5px solid #111827; max-width: 100%; padding: 14px 18px; }
+            .sheet {
+                border: 1.5px solid #111827;
+                max-width: 100%;
+                padding: 10px 14px;
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            .sheet-header { padding-bottom: 5px; margin-bottom: 7px; }
+            .brand h1 { font-size: 17px; }
+            .brand .subtitle { font-size: 11px; }
+            .phones { font-size: 10px; }
+            .line-row { margin-bottom: 5px; gap: 10px; }
+            .lbl { font-size: 10.2px; }
+            .val { min-height: 13px; font-size: 10.5px; }
+            .two-cols { gap: 12px; margin-top: 6px; padding: 7px 0 5px; }
+            .col-box { gap: 5px; }
+            .col-box.left { padding-right: 12px; }
+            .ctbl { margin-top: 7px; font-size: 10.2px; }
+            .ctbl th { padding: 3px 5px; }
+            .ctbl td { padding: 3px 5px; height: 18px; }
+            .footer-rows { margin-top: 8px; gap: 5px; }
+            .pnl-bar { margin-top: 8px; padding-top: 6px; gap: 8px; }
+            .pnl-box { padding: 4px 8px; font-size: 10.5px; }
+            .pnl-box b { font-size: 11px; }
         }
     </style>
 </head>
@@ -325,6 +374,11 @@
     </table>
 
     {{-- Footer --}}
+    @php
+        $pnlTotal = (float) ($order->total_amount ?? 0);
+        $pnlCost = (float) $order->totalCost();
+        $pnlNet = (float) $order->profit();
+    @endphp
     <div class="footer-rows">
         <div class="line-row">
             <div class="f"><span class="lbl">DOC Date:</span><span class="val">{{ $order->document_received_date ? fmt_date($order->document_received_date) : '' }}</span></div>
@@ -334,6 +388,15 @@
             <div class="f w-40"><span class="lbl">Bill No.</span><span class="val">{{ $order->order_no }}</span></div>
             <div class="f w-40"><span class="lbl">Dt:</span><span class="val">{{ $order->order_date ? fmt_date($order->order_date) : '' }}</span></div>
             <div class="f"></div>
+        </div>
+    </div>
+
+    <div class="pnl-bar">
+        <div class="pnl-box"><span>Total Bill</span><b>{{ pkr($pnlTotal) }}</b></div>
+        <div class="pnl-box"><span>Total Cost</span><b>{{ pkr($pnlCost) }}</b></div>
+        <div class="pnl-box {{ $pnlNet >= 0 ? 'profit' : 'loss' }}">
+            <span>{{ $pnlNet >= 0 ? 'Net Profit' : 'Net Loss' }}</span>
+            <b>{{ pkr($pnlNet) }}</b>
         </div>
     </div>
 </div>
