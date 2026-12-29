@@ -109,7 +109,7 @@
                                     <a class="btn btn-outline btn-icon btn-sm" href="{{ route('expenses.print-one', $exp) }}" target="_blank" title="Print">@include('partials.icon', ['name' => 'print'])</a>
                                     @if(auth()->user()->canEdit())
                                         @if(($exp->row_count ?? 1) > 1)
-                                            <a class="btn btn-outline btn-icon btn-sm" href="{{ route('expenses.batch-edit', ['ids' => $exp->group_ids]) }}" title="Edit Voucher ({{ $exp->row_count }} rows)">@include('partials.icon', ['name' => 'edit'])</a>
+                                            <a class="btn btn-outline btn-icon btn-sm" href="{{ route('expenses.voucher.edit', ['expenseNo' => $exp->expense_no]) }}" title="Edit Voucher ({{ $exp->row_count }} rows)">@include('partials.icon', ['name' => 'edit'])</a>
                                         @else
                                             <a class="btn btn-outline btn-icon btn-sm" href="{{ route('expenses.edit', $exp) }}" title="Edit">@include('partials.icon', ['name' => 'edit'])</a>
                                         @endif

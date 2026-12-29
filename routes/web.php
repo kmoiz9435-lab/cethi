@@ -183,6 +183,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/investors/{investor}/transactions', [InvestorController::class, 'storeTransaction'])->name('investors.transactions.store');
         Route::delete('/investor-transactions/{transaction}', [InvestorController::class, 'destroyTransaction'])->name('investor-transactions.destroy');
 
+        Route::get('/expenses/voucher/{expenseNo}/edit', [ExpenseController::class, 'editVoucher'])->name('expenses.voucher.edit');
         Route::get('/expenses/batch-edit', [ExpenseController::class, 'batchEdit'])->name('expenses.batch-edit');
         Route::put('/expenses/batch-update', [ExpenseController::class, 'batchUpdate'])->name('expenses.batch-update');
         Route::get('/expenses/{expense}/edit', [ExpenseController::class, 'edit'])->name('expenses.edit');

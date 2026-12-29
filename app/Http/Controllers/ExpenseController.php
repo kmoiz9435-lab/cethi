@@ -127,6 +127,14 @@ class ExpenseController extends Controller
         return redirect()->route('expenses.index')->with('success', "Expense {$expense->expense_no} record ho gaya.");
     }
 
+    public function editVoucher(string $expenseNo)
+    {
+        $items = Expense::where('expense_no', $expenseNo)->orderBy('id')->get();
+        abort_if($items->isEmpty(), 404);
+
+        return view('expenses.batch_edit', array_merge(compact('items', 'expenseNo'), $this->formData(new Expense())));
+    }
+
     public function batchEdit(Request $request)
     {
         $ids = array_filter(explode(',', (string) $request->query('ids', '')));
@@ -137,12 +145,17 @@ class ExpenseController extends Controller
             $query->whereDate('expense_date', $request->query('expense_date'));
         }
         $items = $query->get();
+        $expenseNo = $items->first()?->expense_no;
 
-        return view('expenses.batch_edit', array_merge(compact('items'), $this->formData(new Expense())));
+        return view('expenses.batch_edit', array_merge(compact('items', 'expenseNo'), $this->formData(new Expense())));
     }
 
     public function batchUpdate(Request $request)
     {
+        $sharedStaff = $request->has('staff_id') ? ($request->input('staff_id') ?: null) : null;
+        $sharedJob = $request->has('job_order_id') ? ($request->input('job_order_id') ?: null) : null;
+        $sharedDate = $request->input('expense_date');
+
         $rows = $request->input('items', []);
         $updated = 0;
         foreach ($rows as $row) {
@@ -161,9 +174,9 @@ class ExpenseController extends Controller
                 'category' => trim((string) ($row['category'] ?? $expense->category)),
                 'description' => trim((string) ($row['description'] ?? '')),
                 'amount' => $amount,
-                'expense_date' => $row['expense_date'] ?? $expense->expense_date,
-                'job_order_id' => ! empty($row['job_order_id']) ? $row['job_order_id'] : null,
-                'staff_id' => ! empty($row['staff_id']) ? $row['staff_id'] : null,
+                'expense_date' => $sharedDate ?: ($row['expense_date'] ?? $expense->expense_date),
+                'job_order_id' => $request->has('job_order_id') ? $sharedJob : (! empty($row['job_order_id']) ? $row['job_order_id'] : null),
+                'staff_id' => $request->has('staff_id') ? $sharedStaff : (! empty($row['staff_id']) ? $row['staff_id'] : null),
                 'payment_method' => $row['payment_method'] ?? $expense->payment_method,
             ]);
             $updated++;
@@ -174,9 +187,9 @@ class ExpenseController extends Controller
 
     public function edit(Expense $expense)
     {
-        $sameNoIds = Expense::where('expense_no', $expense->expense_no)->orderBy('id')->pluck('id');
-        if ($sameNoIds->count() > 1) {
-            return redirect()->route('expenses.batch-edit', ['ids' => $sameNoIds->implode(',')]);
+        $sameNoCount = Expense::where('expense_no', $expense->expense_no)->count();
+        if ($sameNoCount > 1) {
+            return redirect()->route('expenses.voucher.edit', ['expenseNo' => $expense->expense_no]);
         }
 
         return view('expenses.form', $this->formData($expense));
