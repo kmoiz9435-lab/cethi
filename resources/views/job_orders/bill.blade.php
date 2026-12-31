@@ -92,7 +92,8 @@
             + collect($receiptCustom)->sum(fn ($row) => (float) ($row['amount'] ?? 0));
         $sumWithout = collect($withoutFields)->keys()->sum(fn ($k) => (float) ($w[$k] ?? 0))
             + collect($withoutCustom)->sum(fn ($row) => (float) ($row['amount'] ?? 0));
-        $linkedExpTotal = (float) $order->expenses->sum('amount');
+        $linkedExpenses = $order->expenses->where('payment_method', '!=', 'Bill Sheet')->values();
+        $linkedExpTotal = (float) $linkedExpenses->sum('amount');
     @endphp
     <div id="quick-exp-summary" class="card no-print" style="display:none;max-width:1100px;margin:0 auto 14px;border:1px solid #0f766e;">
         <div class="card-head" style="background:#f0fdfa;">
@@ -106,12 +107,12 @@
                 <div class="stat"><div class="label">Bill Grand Total</div><div class="value v-green">{{ pkr($sumReceipt + $sumWithout) }}</div></div>
                 <div class="stat"><div class="label">Recorded Job Expenses</div><div class="value v-red">{{ pkr($linkedExpTotal) }}</div></div>
             </div>
-            @if($order->expenses->count())
+            @if($linkedExpenses->count())
                 <div class="table-wrap">
                     <table class="tbl" style="font-size:12.5px;">
                         <thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="text-end">Amount</th></tr></thead>
                         <tbody>
-                        @foreach($order->expenses as $ex)
+                        @foreach($linkedExpenses as $ex)
                             <tr>
                                 <td class="nowrap">{{ fmt_date($ex->expense_date) }}</td>
                                 <td class="strong">{{ $ex->category }}</td>

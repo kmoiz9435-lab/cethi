@@ -327,6 +327,11 @@ class JobOrderController extends Controller
             'total_amount' => $grandTotal,
         ]);
 
+        // Clean up any legacy Bill Sheet duplicate rows from expenses
+        \App\Models\Expense::where('job_order_id', $jobOrder->id)
+            ->where('payment_method', 'Bill Sheet')
+            ->delete();
+
         log_activity('job_order', "Bill updated for {$jobOrder->order_no} (" . pkr($grandTotal) . ')');
 
         return redirect()->route('job-orders.bill', $jobOrder)->with('success', 'Bill save ho gaya.');
