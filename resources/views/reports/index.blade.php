@@ -664,7 +664,6 @@
                         <tr>
                             <th>Insurance Company</th>
                             <th class="text-center">Jobs</th>
-                            <th class="text-end">Total Assessment Value</th>
                             <th class="text-end">Total Insurance</th>
                             <th class="text-end">Commission Payable</th>
                         </tr>
@@ -680,7 +679,6 @@
                                     @endif
                                 </td>
                                 <td class="text-center">{{ $ic['jobs'] }}</td>
-                                <td class="text-end num">{{ pkr($ic['assessable_value']) }}</td>
                                 <td class="text-end num"><strong>{{ pkr($ic['total_insurance']) }}</strong></td>
                                 <td class="text-end num" style="color:#0f766e;"><strong>{{ pkr($ic['total_commission'] ?? 0) }}</strong></td>
                             </tr>
@@ -701,10 +699,9 @@
                         <thead>
                         <tr>
                             <th>Job #</th>
-                            <th>Customer</th>
+                            <th>GD Number</th>
                             <th>Insurance Company</th>
                             <th>Date</th>
-                            <th class="text-end">Assessment Value</th>
                             <th class="text-end">Insurance Amount</th>
                             <th class="text-center">Comm %</th>
                             <th class="text-end">Commission Payable</th>
@@ -713,13 +710,13 @@
                         </thead>
                         <tbody>
                         @forelse($insuranceOrders as $io)
+                            @php $insAmt = (float) ($io->insurance ?? 0) > 0 ? (float) $io->insurance : (float) ($io->duty ?? 0); @endphp
                             <tr>
                                 <td><a class="link" href="{{ route('job-orders.show', $io) }}"><strong>{{ $io->order_no }}</strong></a></td>
-                                <td>@if($io->customer)<a class="link" href="{{ route($baseRoute ?? 'ledgers', ['tab' => 'customers', 'customer_id' => $io->customer->id]) }}">{{ $io->customer->name }}</a>@else - @endif</td>
+                                <td class="nowrap">{{ $io->gd_no ?: '-' }}</td>
                                 <td>@if($io->insurance_company)<a class="link" href="{{ route($baseRoute ?? 'ledgers', ['tab' => 'insurance', 'q' => $io->insurance_company]) }}">{{ $io->insurance_company }}</a>@else - @endif</td>
                                 <td>{{ $io->order_date ?: '-' }}</td>
-                                <td class="text-end num">{{ pkr($io->assessable_value ?? 0) }}</td>
-                                <td class="text-end num"><strong>{{ pkr($io->insurance ?? 0) }}</strong></td>
+                                <td class="text-end num"><strong>{{ pkr($insAmt) }}</strong></td>
                                 <td class="text-center num">{{ number_format($io->insurance_commission_percent ?? 0, 2) }}%</td>
                                 <td class="text-end num" style="color:#0f766e;"><strong>{{ pkr($io->insurance_commission_amount ?? 0) }}</strong></td>
                                 <td class="no-print text-end">
@@ -732,7 +729,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="9" class="empty-row">Koi record nahi mila.</td></tr>
+                            <tr><td colspan="8" class="empty-row">Koi record nahi mila.</td></tr>
                         @endforelse
                         </tbody>
                     </table>

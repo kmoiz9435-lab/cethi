@@ -242,6 +242,7 @@ class ReportController extends Controller
                 $insQuery->where(function ($w) use ($q) {
                     $w->where('insurance_company', 'like', "%{$q}%")
                         ->orWhere('order_no', 'like', "%{$q}%")
+                        ->orWhere('gd_no', 'like', "%{$q}%")
                         ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$q}%"));
                 });
             }
@@ -251,7 +252,7 @@ class ReportController extends Controller
                     'company' => $company,
                     'jobs' => $group->count(),
                     'assessable_value' => (float) $group->sum('assessable_value'),
-                    'total_insurance' => (float) $group->sum('insurance'),
+                    'total_insurance' => (float) $group->sum(fn ($o) => (float) ($o->insurance ?? 0) > 0 ? (float) $o->insurance : (float) ($o->duty ?? 0)),
                     'total_duty' => (float) $group->sum('duty'),
                     'total_commission' => (float) $group->sum('insurance_commission_amount'),
                 ];

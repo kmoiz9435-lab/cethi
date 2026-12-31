@@ -327,44 +327,9 @@ class JobOrderController extends Controller
             'total_amount' => $grandTotal,
         ]);
 
-        // Sync custom bill fields into expenses (without polluting expense_categories)
-        \App\Models\Expense::where('job_order_id', $jobOrder->id)
-            ->where('payment_method', 'Bill Sheet')
-            ->delete();
-
-        $billDate = $bill['bill_date'] ?? ($jobOrder->order_date ?: now()->toDateString());
-        foreach ($receiptCustom as $row) {
-            if ($row['label'] !== '' && $row['amount'] > 0) {
-                \App\Models\Expense::create([
-                    'expense_no' => next_number(\App\Models\Expense::class, 'expense_no', 'EX'),
-                    'category' => 'Receipt: ' . $row['label'],
-                    'description' => "Bill ({$jobOrder->order_no}) — Receipt Expense: {$row['label']}",
-                    'amount' => $row['amount'],
-                    'expense_date' => $billDate,
-                    'job_order_id' => $jobOrder->id,
-                    'payment_method' => 'Bill Sheet',
-                    'created_by' => auth()->id(),
-                ]);
-            }
-        }
-        foreach ($withoutCustom as $row) {
-            if ($row['label'] !== '' && $row['amount'] > 0) {
-                \App\Models\Expense::create([
-                    'expense_no' => next_number(\App\Models\Expense::class, 'expense_no', 'EX'),
-                    'category' => 'Without Receipt: ' . $row['label'],
-                    'description' => "Bill ({$jobOrder->order_no}) — Without Receipt Expense: {$row['label']}",
-                    'amount' => $row['amount'],
-                    'expense_date' => $billDate,
-                    'job_order_id' => $jobOrder->id,
-                    'payment_method' => 'Bill Sheet',
-                    'created_by' => auth()->id(),
-                ]);
-            }
-        }
-
         log_activity('job_order', "Bill updated for {$jobOrder->order_no} (" . pkr($grandTotal) . ')');
 
-        return redirect()->route('job-orders.bill', $jobOrder)->with('success', 'Bill save ho gaya aur custom fields Expenses mein bhi show ho jayengi.');
+        return redirect()->route('job-orders.bill', $jobOrder)->with('success', 'Bill save ho gaya.');
     }
 
     private function saveStages(Request $request, JobOrder $order): void
