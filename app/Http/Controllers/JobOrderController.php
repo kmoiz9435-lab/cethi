@@ -298,11 +298,64 @@ class JobOrderController extends Controller
 
     public function saveLiftingLetter(Request $request, JobOrder $jobOrder)
     {
+        $request->validate([
+            'attachments' => ['nullable', 'array'],
+            'attachments.*' => ['file', 'max:10240', 'mimes:pdf,jpg,jpeg,png,webp,doc,docx'],
+        ]);
+
+        $existing = is_array($jobOrder->lifting_letter_data) ? $jobOrder->lifting_letter_data : [];
+        $attachments = is_array($existing['attachments'] ?? null) ? $existing['attachments'] : [];
+
+        if ($request->hasFile('attachments')) {
+            foreach ($request->file('attachments') as $file) {
+                if (! $file || ! $file->isValid()) {
+                    continue;
+                }
+                $path = $file->store('lifting-letters/' . $jobOrder->id, 'public');
+                $attachments[] = [
+                    'name' => $file->getClientOriginalName(),
+                    'path' => $path,
+                    'mime' => $file->getClientMimeType(),
+                    'size' => $file->getSize(),
+                ];
+            }
+        }
+
         $letter = $request->input('letter', []);
+        $letter['attachments'] = array_values($attachments);
         $jobOrder->update(['lifting_letter_data' => $letter]);
         log_activity('job_order', "Vehicle lifting letter updated for {$jobOrder->order_no}");
 
-        return redirect()->route('job-orders.lifting-letter', $jobOrder)->with('success', 'Vehicle Lifting Letter save ho gaya.');
+        return redirect()->route('job-orders.lifting-letter', $jobOrder)->with('success', 'Vehicle Lifting Letter aur documents save ho gaye.');
+    }
+
+    public function viewLiftingAttachment(JobOrder $jobOrder, int $index)
+    {
+        $data = is_array($jobOrder->lifting_letter_data) ? $jobOrder->lifting_letter_data : [];
+        $attachments = is_array($data['attachments'] ?? null) ? $data['attachments'] : [];
+        $att = $attachments[$index] ?? null;
+        abort_if(! $att || empty($att['path']) || ! \Illuminate\Support\Facades\Storage::disk('public')->exists($att['path']), 404);
+
+        return \Illuminate\Support\Facades\Storage::disk('public')->response($att['path'], $att['name'] ?? null);
+    }
+
+    public function deleteLiftingAttachment(Request $request, JobOrder $jobOrder)
+    {
+        $index = (int) $request->input('index', -1);
+        $data = is_array($jobOrder->lifting_letter_data) ? $jobOrder->lifting_letter_data : [];
+        $attachments = is_array($data['attachments'] ?? null) ? $data['attachments'] : [];
+
+        if (isset($attachments[$index])) {
+            $path = $attachments[$index]['path'] ?? null;
+            if ($path && \Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($path);
+            }
+            array_splice($attachments, $index, 1);
+            $data['attachments'] = array_values($attachments);
+            $jobOrder->update(['lifting_letter_data' => $data]);
+        }
+
+        return redirect()->route('job-orders.lifting-letter', $jobOrder)->with('success', 'Attachment delete ho gayi.');
     }
 
     public function saveBill(Request $request, JobOrder $jobOrder)

@@ -80,17 +80,63 @@
             outline: none;
         }
         .ll-tbl td input:focus { background: #f0fdfa; }
+        .ll-attach-box {
+            max-width: 860px;
+            margin: 0 auto 14px;
+            background: #fff;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 12px 16px;
+        }
+        .ll-attach-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+        .ll-attach-card {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+        .ll-attach-thumb {
+            width: 38px;
+            height: 38px;
+            object-fit: cover;
+            border-radius: 4px;
+            border: 1px solid #cbd5e1;
+            background: #fff;
+        }
+        .ll-attach-badge {
+            width: 38px;
+            height: 38px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            background: #fee2e2;
+            color: #b91c1c;
+            font-weight: 800;
+            font-size: 10px;
+            text-transform: uppercase;
+        }
+        .ll-attach-print { display: none; }
+        .ll-attach-print img { max-width: 100%; max-height: 255mm; object-fit: contain; display: block; margin: 0 auto; }
         @page { size: A4 portrait; margin: 8mm; }
         @media print {
-            .top-nav, .topbar, .no-print, .ll-bar { display: none !important; }
+            .top-nav, .topbar, .no-print, .ll-bar, .ll-attach-box { display: none !important; }
             .main, .content { margin: 0 !important; padding: 0 !important; }
             body { background: #fff !important; }
             .ll-sheet { border: none; max-width: 100%; padding: 8px 12px; font-size: 12px; }
             .ll-input { border-bottom: 1px solid #111827; }
+            .ll-sheet input::placeholder { color: transparent !important; }
+            .ll-attach-print { display: block !important; page-break-before: always; break-before: page; text-align: center; }
         }
     </style>
 
-    <form method="POST" action="{{ route('job-orders.lifting-letter.save', $order) }}">
+    @php $attachments = is_array($saved['attachments'] ?? null) ? $saved['attachments'] : []; @endphp
+
+    <form method="POST" action="{{ route('job-orders.lifting-letter.save', $order) }}" enctype="multipart/form-data">
         @csrf
 
         <div class="ll-bar no-print">
@@ -103,6 +149,43 @@
                 @endif
                 <button type="button" class="btn btn-dark" onclick="window.print()">Print / Save as PDF</button>
             </div>
+        </div>
+
+        <div class="ll-attach-box no-print">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                <div>
+                    <strong style="font-size:13px;">Attach Documents (CNIC Copy, Invoice, Packing List, etc.)</strong>
+                    <div class="muted small">Images print PDF mein automatically saath attach hongi; PDF/Docs download ke liye save rahengi.</div>
+                </div>
+                @if(auth()->user()->canEdit())
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <input type="file" name="attachments[]" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" style="font-size:12px;">
+                        <button type="submit" class="btn btn-outline btn-sm">Upload &amp; Save</button>
+                    </div>
+                @endif
+            </div>
+            @if(count($attachments))
+                <div class="ll-attach-list">
+                    @foreach($attachments as $aIdx => $att)
+                        @php
+                            $isImg = str_starts_with((string) ($att['mime'] ?? ''), 'image/');
+                            $ext = strtoupper(pathinfo((string) ($att['name'] ?? ''), PATHINFO_EXTENSION) ?: 'FILE');
+                            $attUrl = route('job-orders.lifting-letter.attachment', [$order, $aIdx]);
+                        @endphp
+                        <div class="ll-attach-card">
+                            @if($isImg)
+                                <a href="{{ $attUrl }}" target="_blank"><img class="ll-attach-thumb" src="{{ $attUrl }}" alt="{{ $att['name'] }}"></a>
+                            @else
+                                <a href="{{ $attUrl }}" target="_blank" class="ll-attach-badge">{{ $ext }}</a>
+                            @endif
+                            <a class="link" href="{{ $attUrl }}" target="_blank" style="max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ $att['name'] }}</a>
+                            @if(auth()->user()->canEdit())
+                                <button type="submit" form="del-att-{{ $aIdx }}" class="btn btn-danger btn-sm" style="padding:1px 6px;font-size:11px;" onclick="return confirm('Attachment delete karni hai?')">&times;</button>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            @endif
         </div>
 
         <div class="ll-sheet">
@@ -218,5 +301,22 @@
                 <div style="margin-top:16px;font-weight:900;">For: SETHI BROTHERS</div>
             </div>
         </div>
+
+        @foreach($attachments as $aIdx => $att)
+            @if(str_starts_with((string) ($att['mime'] ?? ''), 'image/'))
+                <div class="ll-attach-print">
+                    <div class="no-print muted small" style="margin-bottom:6px;text-align:left;">Attached: {{ $att['name'] }}</div>
+                    <img src="{{ route('job-orders.lifting-letter.attachment', [$order, $aIdx]) }}" alt="{{ $att['name'] }}">
+                </div>
+            @endif
+        @endforeach
     </form>
+
+    @foreach($attachments as $aIdx => $att)
+        <form id="del-att-{{ $aIdx }}" method="POST" action="{{ route('job-orders.lifting-letter.delete-attachment', $order) }}" style="display:none;">
+            @csrf
+            @method('DELETE')
+            <input type="hidden" name="index" value="{{ $aIdx }}">
+        </form>
+    @endforeach
 @endsection

@@ -54,6 +54,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/job-orders/{jobOrder}/print', [JobOrderController::class, 'print'])->name('job-orders.print');
     Route::get('/job-orders/{jobOrder}/bill', [JobOrderController::class, 'bill'])->name('job-orders.bill');
     Route::get('/job-orders/{jobOrder}/lifting-letter', [JobOrderController::class, 'liftingLetter'])->name('job-orders.lifting-letter');
+    Route::get('/job-orders/{jobOrder}/lifting-letter/attachment/{index}', [JobOrderController::class, 'viewLiftingAttachment'])->name('job-orders.lifting-letter.attachment');
 
     // Customers
     Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
@@ -130,6 +131,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/job-orders/{jobOrder}', [JobOrderController::class, 'update'])->name('job-orders.update');
         Route::post('/job-orders/{jobOrder}/bill', [JobOrderController::class, 'saveBill'])->name('job-orders.bill.save');
         Route::post('/job-orders/{jobOrder}/lifting-letter', [JobOrderController::class, 'saveLiftingLetter'])->name('job-orders.lifting-letter.save');
+        Route::delete('/job-orders/{jobOrder}/lifting-letter/attachment', [JobOrderController::class, 'deleteLiftingAttachment'])->name('job-orders.lifting-letter.delete-attachment');
         Route::patch('/job-orders/{jobOrder}/status', [JobOrderController::class, 'updateStatus'])->name('job-orders.status');
         Route::delete('/job-orders/{jobOrder}', [JobOrderController::class, 'destroy'])->name('job-orders.destroy');
 
