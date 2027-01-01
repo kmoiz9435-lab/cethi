@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Investor extends Model
 {
-    protected $fillable = ['name', 'phone', 'email', 'address', 'notes'];
+    protected $fillable = ['name', 'phone', 'email', 'address', 'opening_balance', 'notes'];
 
     public function transactions(): HasMany
     {

@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Customer extends Model
 {
-    protected $fillable = ['name', 'company', 'phone', 'email', 'address', 'notes'];
+    protected $fillable = ['name', 'company', 'phone', 'email', 'address', 'opening_balance', 'notes'];
 
     public function jobOrders(): HasMany
     {

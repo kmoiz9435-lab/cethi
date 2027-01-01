@@ -31,6 +31,21 @@ class StaffPortalController extends Controller
             $expenses = $member->expenses()->with('jobOrder')->get();
 
             $entries = collect();
+            $staffOb = (float) ($member->opening_balance ?? 0);
+            if ($staffOb != 0.0) {
+                $entries->push([
+                    'date' => '0000-00-00',
+                    'sort_id' => 0,
+                    'type' => $staffOb > 0 ? 'plus' : 'minus',
+                    'title' => 'Opening Balance',
+                    'detail' => 'Initial staff opening balance',
+                    'job_order' => null,
+                    'plus' => $staffOb > 0 ? $staffOb : 0.0,
+                    'minus' => $staffOb < 0 ? abs($staffOb) : 0.0,
+                    'edit_url' => route('staff.edit', $member),
+                    'print_url' => null,
+                ]);
+            }
             $voucherNos = $payments->map(function ($p) {
                 if (preg_match('/Voucher\s+([A-Z0-9-]+)/i', (string) $p->notes, $m)) {
                     return $m[1];
@@ -100,8 +115,8 @@ class StaffPortalController extends Controller
             $generalExpenseTotal = (float) $expenses->whereNull('job_order_id')->sum('amount');
             $generalExpenseCount = $expenses->whereNull('job_order_id')->count();
 
-            $totalGiven = (float) $payments->sum('amount');
-            $totalSpent = (float) $expenses->sum('amount');
+            $totalGiven = (float) $payments->sum('amount') + ($staffOb > 0 ? $staffOb : 0.0);
+            $totalSpent = (float) $expenses->sum('amount') + ($staffOb < 0 ? abs($staffOb) : 0.0);
             $balance = $totalGiven - $totalSpent;
         }
 
@@ -125,8 +140,9 @@ class StaffPortalController extends Controller
             : $allStaff;
 
         foreach ($summarySource as $s) {
-            $sGiven = (float) $s->payments()->whereIn('type', ['daily', 'advance'])->sum('amount');
-            $sSpent = (float) $s->expenses()->sum('amount');
+            $sOb = (float) ($s->opening_balance ?? 0);
+            $sGiven = (float) $s->payments()->whereIn('type', ['daily', 'advance'])->sum('amount') + ($sOb > 0 ? $sOb : 0.0);
+            $sSpent = (float) $s->expenses()->sum('amount') + ($sOb < 0 ? abs($sOb) : 0.0);
             $staffSummaries->push([
                 'id' => $s->id,
                 'emp_no' => $s->emp_no,

@@ -11,7 +11,7 @@ class Transport extends Model
         'trip_no', 'transport_name', 'transport_phone', 'transport_address',
         'vehicle_id', 'job_order_id', 'driver_name', 'driver_phone',
         'from_location', 'to_location', 'trip_date', 'fare_amount', 'diesel_amount',
-        'other_expense', 'status', 'notes', 'created_by',
+        'other_expense', 'opening_balance', 'status', 'notes', 'created_by',
     ];
 
     public function vehicle(): BelongsTo

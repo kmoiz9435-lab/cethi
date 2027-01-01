@@ -98,6 +98,18 @@ class InvestorController extends Controller
         $totals['commission_payable'] = max(0.0, $commissionTotal - (float) $totals['profit']);
 
         $entries = collect();
+        $invOb = (float) ($investor->opening_balance ?? 0);
+        if ($invOb != 0.0) {
+            $entries->push([
+                'date' => '0000-00-00',
+                'job_no' => 'OB',
+                'particulars' => 'Opening Balance',
+                'investment' => abs($invOb),
+                'cr_dr' => $invOb > 0 ? 'CR' : 'DR',
+                'commission' => 0.0,
+                'url' => route('investors.edit', $investor),
+            ]);
+        }
 
         foreach ($investor->deposits as $dep) {
             $comm = (float) ($dep->investor_commission_amount ?? 0);
@@ -221,12 +233,16 @@ class InvestorController extends Controller
 
     private function validated(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email', 'max:150'],
             'address' => ['nullable', 'string', 'max:1000'],
+            'opening_balance' => ['nullable', 'numeric'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
+        $data['opening_balance'] = $data['opening_balance'] ?? 0;
+
+        return $data;
     }
 }

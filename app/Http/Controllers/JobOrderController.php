@@ -290,6 +290,21 @@ class JobOrderController extends Controller
         return view('job_orders.bill', ['order' => $jobOrder]);
     }
 
+    public function liftingLetter(JobOrder $jobOrder)
+    {
+        $jobOrder->load(['customer', 'deposits.shippingLine', 'transports.vehicle', 'portEntries']);
+        return view('job_orders.lifting_letter', ['order' => $jobOrder]);
+    }
+
+    public function saveLiftingLetter(Request $request, JobOrder $jobOrder)
+    {
+        $letter = $request->input('letter', []);
+        $jobOrder->update(['lifting_letter_data' => $letter]);
+        log_activity('job_order', "Vehicle lifting letter updated for {$jobOrder->order_no}");
+
+        return redirect()->route('job-orders.lifting-letter', $jobOrder)->with('success', 'Vehicle Lifting Letter save ho gaya.');
+    }
+
     public function saveBill(Request $request, JobOrder $jobOrder)
     {
         $bill = $request->input('bill', []);

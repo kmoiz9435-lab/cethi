@@ -36,6 +36,11 @@
                         <label for="address">Address</label>
                         <input type="text" id="address" name="address" value="{{ old('address', $investor->address) }}">
                     </div>
+                    <div class="field">
+                        <label for="opening_balance">Opening Balance (PKR)</label>
+                        <input type="number" step="0.01" id="opening_balance" name="opening_balance" value="{{ old('opening_balance', $investor->opening_balance ?? 0) }}" placeholder="0">
+                        @error('opening_balance') <div class="error-text">{{ $message }}</div> @enderror
+                    </div>
                     <div class="field col-2">
                         <label for="notes">Notes</label>
                         <textarea id="notes" name="notes">{{ old('notes', $investor->notes) }}</textarea>

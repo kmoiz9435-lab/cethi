@@ -41,6 +41,11 @@
                         <label for="joining_date">Joining Date</label>
                         <input type="date" id="joining_date" name="joining_date" value="{{ old('joining_date', $member->joining_date ? \Illuminate\Support\Carbon::parse($member->joining_date)->toDateString() : '') }}">
                     </div>
+                    <div class="field">
+                        <label for="opening_balance">Opening Balance (PKR)</label>
+                        <input type="number" step="0.01" id="opening_balance" name="opening_balance" value="{{ old('opening_balance', $member->opening_balance ?? 0) }}" placeholder="0">
+                        @error('opening_balance') <div class="error-text">{{ $message }}</div> @enderror
+                    </div>
                     @if(! $member->exists)
                         <div class="field">
                             <label for="portal_password">Portal Password (Optional — Email zaroori hai)</label>

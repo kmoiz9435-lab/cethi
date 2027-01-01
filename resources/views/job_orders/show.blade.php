@@ -81,6 +81,7 @@
         <div class="head-actions">
             <a href="{{ route('job-orders.index') }}" class="btn btn-outline">Back</a>
             <a href="{{ route('job-orders.print', $order) }}" target="_blank" class="btn btn-outline">@include('partials.icon', ['name' => 'print']) Print</a>
+            <a href="{{ route('job-orders.lifting-letter', $order) }}" class="btn btn-outline">@include('partials.icon', ['name' => 'transport']) Lifting Letter</a>
             <a href="{{ route('job-orders.bill', $order) }}" class="btn btn-dark">Bill / Expense Sheet</a>
             @if(auth()->user()->canEdit())
                 <a href="{{ route('job-orders.edit', $order) }}" class="btn btn-primary">@include('partials.icon', ['name' => 'edit']) Edit</a>

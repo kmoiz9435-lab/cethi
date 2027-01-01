@@ -310,7 +310,7 @@ class ReportController extends Controller
 
         if ($tab === 'customers') {
             $custQuery = Customer::query()
-                ->with(['jobOrders' => fn ($jq) => $jq->where('status', '!=', 'cancelled')->orderByDesc('id')->select('id', 'customer_id', 'order_no', 'bl_no')])
+                ->with(['jobOrders' => fn ($jq) => $jq->where('status', '!=', 'cancelled')->orderByDesc('id')->select('id', 'customer_id', 'order_no', 'bl_no', 'no_of_packages', 'total_amount', 'bill_data')])
                 ->withSum(['jobOrders as billed' => fn ($jq) => $jq->where('status', '!=', 'cancelled')], 'total_amount')
                 ->withSum('payments as received', 'amount')
                 ->withSum(['vouchers as voucher_received' => fn ($vq) => $vq->where('type', 'receipt')], 'amount')
@@ -324,8 +324,9 @@ class ReportController extends Controller
                 });
             }
             $customers = $custQuery->get()->each(function ($c) {
-                $c->billed = (float) ($c->billed ?? 0) + (float) ($c->voucher_paid ?? 0);
-                $c->received = (float) ($c->received ?? 0) + (float) ($c->voucher_received ?? 0);
+                $ob = (float) ($c->opening_balance ?? 0);
+                $c->billed = (float) ($c->billed ?? 0) + (float) ($c->voucher_paid ?? 0) + ($ob > 0 ? $ob : 0);
+                $c->received = (float) ($c->received ?? 0) + (float) ($c->voucher_received ?? 0) + ($ob < 0 ? abs($ob) : 0);
             });
 
             $ledgerCustomer = null;
@@ -338,15 +339,35 @@ class ReportController extends Controller
 
             if ($ledgerCustomer) {
                 $entries = collect();
+                $custOb = (float) ($ledgerCustomer->opening_balance ?? 0);
+                if ($custOb != 0.0) {
+                    $entries->push([
+                        'date' => $ledgerCustomer->created_at?->toDateString() ?? now()->toDateString(),
+                        'doc' => 'OB',
+                        'particulars' => 'Opening Balance',
+                        'debit' => $custOb > 0 ? $custOb : 0.0,
+                        'credit' => $custOb < 0 ? abs($custOb) : 0.0,
+                        'edit_url' => route('customers.edit', $ledgerCustomer),
+                        'print_url' => null,
+                    ]);
+                }
 
                 foreach ($ledgerCustomer->jobOrders()->orderBy('order_date')->orderBy('id')->get() as $order) {
+                    if ($order->status === 'cancelled') {
+                        continue;
+                    }
                     $billGrand = (float) ($order->bill_data['grand_total'] ?? 0);
                     $billedAmt = $billGrand > 0 ? $billGrand : (float) $order->total_amount;
+                    if ($billedAmt <= 0) {
+                        continue;
+                    }
                     $entries->push([
-                        'date' => $order->order_date,
+                        'date' => ! empty($order->bill_data['bill_date']) ? $order->bill_data['bill_date'] : $order->order_date,
                         'doc' => $order->order_no,
-                        'particulars' => 'Job Order – ' . \Illuminate\Support\Str::limit($order->description, 60) . ($order->bl_no ? " (BL: {$order->bl_no})" : ''),
-                        'debit' => $order->status === 'cancelled' ? 0.0 : $billedAmt,
+                        'bl_no' => $order->bl_no ?: '-',
+                        'pkgs' => $order->no_of_packages ?: '-',
+                        'particulars' => 'Job Order – ' . \Illuminate\Support\Str::limit($order->description, 60),
+                        'debit' => $billedAmt,
                         'credit' => 0.0,
                         'edit_url' => route('job-orders.edit', $order),
                         'print_url' => route('job-orders.print', $order),
@@ -357,6 +378,8 @@ class ReportController extends Controller
                     $entries->push([
                         'date' => $payment->payment_date,
                         'doc' => $payment->jobOrder->order_no ?? 'Payment',
+                        'bl_no' => $payment->jobOrder?->bl_no ?: '-',
+                        'pkgs' => $payment->jobOrder?->no_of_packages ?: '-',
                         'particulars' => 'Payment Received – ' . $payment->method . ($payment->reference ? ' – ' . $payment->reference : ''),
                         'debit' => 0.0,
                         'credit' => (float) $payment->amount,
@@ -365,10 +388,12 @@ class ReportController extends Controller
                     ]);
                 }
 
-                foreach (Voucher::where('customer_id', $ledgerCustomer->id)->orderBy('voucher_date')->orderBy('id')->get() as $voucher) {
+                foreach (Voucher::with('jobOrder')->where('customer_id', $ledgerCustomer->id)->orderBy('voucher_date')->orderBy('id')->get() as $voucher) {
                     $entries->push([
                         'date' => $voucher->voucher_date,
                         'doc' => $voucher->voucher_no,
+                        'bl_no' => $voucher->jobOrder?->bl_no ?: '-',
+                        'pkgs' => $voucher->jobOrder?->no_of_packages ?: '-',
                         'particulars' => Voucher::typeLabel($voucher->type) . ($voucher->description ? ' – ' . $voucher->description : ''),
                         'debit' => $voucher->type === 'payment' ? (float) $voucher->amount : 0.0,
                         'credit' => $voucher->type === 'receipt' ? (float) $voucher->amount : 0.0,
@@ -528,7 +553,30 @@ class ReportController extends Controller
             }
             $transportRows = $trQuery->get();
 
-            $transportNames = $transportRows->pluck('transport_name')->filter()->map(fn ($n) => strtolower(trim($n)))->unique()->values();
+            $allNamedTransports = \App\Models\Transport::whereNotNull('transport_name')
+                ->whereRaw("TRIM(transport_name) != ''")
+                ->get();
+            $openingByCompany = $allNamedTransports
+                ->groupBy(fn ($t) => strtolower(trim((string) $t->transport_name)))
+                ->map(fn ($grp) => (float) $grp->sum('opening_balance'));
+            $openingDatesByCompany = $allNamedTransports
+                ->groupBy(fn ($t) => strtolower(trim((string) $t->transport_name)))
+                ->map(fn ($grp) => $grp->first()?->created_at?->toDateString());
+            $displayNamesByNorm = $allNamedTransports
+                ->groupBy(fn ($t) => strtolower(trim((string) $t->transport_name)))
+                ->map(fn ($grp) => trim((string) $grp->first()->transport_name));
+
+            $transportNames = $transportRows->pluck('transport_name')->filter()->map(fn ($n) => strtolower(trim($n)));
+            if ($request->filled('transport_name')) {
+                $transportNames->push(strtolower(trim((string) $request->query('transport_name'))));
+            } else {
+                foreach ($openingByCompany as $normKey => $obVal) {
+                    if ($obVal != 0.0) {
+                        $transportNames->push($normKey);
+                    }
+                }
+            }
+            $transportNames = $transportNames->unique()->values();
 
             $transportVouchers = Voucher::with(['jobOrder', 'account'])
                 ->where('type', 'payment')
@@ -571,12 +619,31 @@ class ReportController extends Controller
                     : ($allocated > 0 ? 'partial' : 'pending');
             });
 
-            $transportByCompany = $transportRows->groupBy(fn ($t) => $t->transport_name ?: 'Direct / Unassigned')->map(function ($group, $name) use ($transportVouchers) {
-                $normName = strtolower(trim((string) $name));
+            $rowsByNorm = $transportRows->groupBy(fn ($t) => $t->transport_name ? strtolower(trim((string) $t->transport_name)) : 'direct / unassigned');
+            $companyKeys = $rowsByNorm->keys();
+            if (! $request->filled('transport_name')) {
+                foreach ($openingByCompany as $normKey => $obVal) {
+                    if ($obVal != 0.0 && ! $companyKeys->contains($normKey)) {
+                        $companyKeys->push($normKey);
+                    }
+                }
+            } else {
+                $selKey = strtolower(trim((string) $request->query('transport_name')));
+                if (! $companyKeys->contains($selKey) && (isset($openingByCompany[$selKey]) || $transportVouchers->isNotEmpty())) {
+                    $companyKeys->push($selKey);
+                }
+            }
+
+            $transportByCompany = $companyKeys->unique()->map(function ($normName) use ($rowsByNorm, $transportVouchers, $openingByCompany, $displayNamesByNorm) {
+                $group = $rowsByNorm->get($normName, collect());
+                $name = $normName === 'direct / unassigned'
+                    ? 'Direct / Unassigned'
+                    : ($group->first()?->transport_name ?: ($displayNamesByNorm[$normName] ?? $normName));
                 $matched = $normName !== 'direct / unassigned'
                     ? $transportVouchers->filter(fn ($v) => strtolower(trim((string) $v->party)) === $normName)->unique('id')
                     : collect();
-                $total = (float) $group->sum(fn ($t) => $t->totalCost());
+                $opening = $normName !== 'direct / unassigned' ? (float) ($openingByCompany[$normName] ?? 0) : 0.0;
+                $total = $opening + (float) $group->sum(fn ($t) => $t->totalCost());
                 $paid = (float) $matched->sum('amount');
                 $balance = $total - $paid;
                 return [
@@ -585,6 +652,7 @@ class ReportController extends Controller
                     'fare' => (float) $group->sum('fare_amount'),
                     'diesel' => (float) $group->sum('diesel_amount'),
                     'other' => (float) $group->sum('other_expense'),
+                    'opening' => $opening,
                     'total' => $total,
                     'paid' => $paid,
                     'balance' => $balance,
@@ -603,6 +671,21 @@ class ReportController extends Controller
 
             if ($selectedTransporter) {
                 $entries = collect();
+                $selNorm = strtolower(trim($selectedTransporter));
+                $trOb = (float) ($openingByCompany[$selNorm] ?? 0);
+                if ($trOb != 0.0) {
+                    $entries->push([
+                        'date' => $openingDatesByCompany[$selNorm] ?? null,
+                        'sort_order' => -1,
+                        'doc' => 'OB',
+                        'type' => 'opening',
+                        'particulars' => 'Opening Balance',
+                        'debit' => $trOb > 0 ? $trOb : 0.0,
+                        'credit' => $trOb < 0 ? abs($trOb) : 0.0,
+                        'edit_url' => null,
+                        'print_url' => null,
+                    ]);
+                }
 
                 foreach ($transportRows as $tr) {
                     $routeParts = array_filter([$tr->from_location, $tr->to_location]);
@@ -658,7 +741,7 @@ class ReportController extends Controller
                 $totalDebit = 0.0;
                 $totalCredit = 0.0;
                 $transportLedgerEntries = $entries
-                    ->sortBy(fn ($e) => ($e['date'] ? \Illuminate\Support\Carbon::parse($e['date'])->format('Y-m-d') : '') . '-' . $e['sort_order'] . '-' . $e['doc'])
+                    ->sortBy(fn ($e) => ($e['sort_order'] === -1 ? '0000-00-00' : ($e['date'] ? \Illuminate\Support\Carbon::parse($e['date'])->format('Y-m-d') : '9999-12-31')) . '-' . ($e['sort_order'] + 10) . '-' . $e['doc'])
                     ->values()
                     ->map(function ($e) use (&$runningBalance, &$totalDebit, &$totalCredit) {
                         $totalDebit += $e['debit'];

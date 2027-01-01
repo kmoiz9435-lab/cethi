@@ -30,6 +30,11 @@
                         <input type="text" id="transport_phone" name="transport_phone" value="{{ old('transport_phone', $transport->transport_phone) }}" placeholder="03XX-XXXXXXX">
                         @error('transport_phone') <div class="error-text">{{ $message }}</div> @enderror
                     </div>
+                    <div class="field">
+                        <label for="opening_balance">Opening Balance (PKR)</label>
+                        <input type="number" step="0.01" id="opening_balance" name="opening_balance" value="{{ old('opening_balance', $transport->opening_balance ?? 0) }}" placeholder="0">
+                        @error('opening_balance') <div class="error-text">{{ $message }}</div> @enderror
+                    </div>
                     <div class="field col-2">
                         <label for="transport_address">Address</label>
                         <input type="text" id="transport_address" name="transport_address" value="{{ old('transport_address', $transport->transport_address) }}" placeholder="e.g. Mauripur Road, Karachi">

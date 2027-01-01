@@ -910,7 +910,9 @@
                             <tr>
                                 <th>#</th>
                                 <th>Date</th>
-                                <th>Doc No.</th>
+                                <th>Job / Doc No.</th>
+                                <th>BL No.</th>
+                                <th>No. of Pkgs</th>
                                 <th>Particulars</th>
                                 <th class="text-end">Debit</th>
                                 <th class="text-end">Credit</th>
@@ -924,6 +926,8 @@
                                     <td class="muted">{{ $loop->iteration }}</td>
                                     <td class="nowrap">{{ fmt_date($entry['date']) }}</td>
                                     <td class="strong nowrap">{{ $entry['doc'] }}</td>
+                                    <td class="nowrap">{{ $entry['bl_no'] ?? '-' }}</td>
+                                    <td class="nowrap">{{ $entry['pkgs'] ?? '-' }}</td>
                                     <td>{{ $entry['particulars'] }}</td>
                                     <td class="text-end num">{{ $entry['debit'] > 0 ? number_format($entry['debit'], 2) : '-' }}</td>
                                     <td class="text-end num v-green">{{ $entry['credit'] > 0 ? number_format($entry['credit'], 2) : '-' }}</td>
@@ -940,12 +944,12 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="8" class="empty-row">Is customer ke liye koi ledger entry nahi.</td></tr>
+                                <tr><td colspan="10" class="empty-row">Is customer ke liye koi ledger entry nahi.</td></tr>
                             @endforelse
                             </tbody>
                             <tfoot>
                             <tr>
-                                <td colspan="4" class="text-end strong">Totals</td>
+                                <td colspan="6" class="text-end strong">Totals</td>
                                 <td class="text-end num strong">{{ number_format($ledgerTotals['totalDebit'], 2) }}</td>
                                 <td class="text-end num strong">{{ number_format($ledgerTotals['totalCredit'], 2) }}</td>
                                 <td class="text-end num strong {{ $ledgerTotals['balance'] > 0 ? 'v-red' : ($ledgerTotals['balance'] < 0 ? 'v-blue' : '') }}">{{ number_format($ledgerTotals['balance'], 2) }}</td>
@@ -958,7 +962,7 @@
             </div>
         @endif
         @php $tb = $customers->sum('billed'); $tr = $customers->sum('received'); @endphp
-        <div class="card">
+        <div class="card {{ $ledgerCustomer ? 'no-print' : '' }}">
             <div class="card-head"><div class="card-title">@include('partials.icon', ['name' => 'customers']) Customer Ledger Summary</div></div>
             <div class="card-body p0">
                 <div class="table-wrap">
@@ -981,10 +985,17 @@
                             <tr>
                                 <td><a class="link" href="{{ route($baseRoute ?? 'ledgers', ['tab' => 'customers', 'customer_id' => $c->id]) }}"><strong>{{ $c->name }}</strong></a></td>
                                 <td>
-                                    @forelse($c->jobOrders as $jo)
+                                    @php
+                                        $billedJobs = $c->jobOrders->filter(function ($jo) {
+                                            $bg = (float) ($jo->bill_data['grand_total'] ?? 0);
+                                            return ($bg > 0 ? $bg : (float) $jo->total_amount) > 0;
+                                        });
+                                    @endphp
+                                    @forelse($billedJobs as $jo)
                                         <div style="font-size:12px;white-space:nowrap;">
                                             <a class="link" href="{{ route('job-orders.show', $jo) }}"><strong>{{ $jo->order_no }}</strong></a>
                                             @if($jo->bl_no) <span class="muted">· BL: {{ $jo->bl_no }}</span>@endif
+                                            @if($jo->no_of_packages) <span class="muted">· Pkgs: {{ $jo->no_of_packages }}</span>@endif
                                         </div>
                                     @empty
                                         <span class="muted">-</span>
@@ -1503,7 +1514,7 @@
     {{-- ============ TRANSPORT ============ --}}
     @if($tab === 'transport')
         @php
-            $trTotalCost = (float) $transportRows->sum(fn ($t) => $t->totalCost());
+            $trTotalCost = (float) ($transportByCompany ?? collect())->sum('total');
             $trTotalPaid = (float) ($transportVouchers ?? collect())->sum('amount');
             $trTotalBal = $trTotalCost - $trTotalPaid;
             $trCompleted = $transportRows->where('payment_status', 'completed')->count();

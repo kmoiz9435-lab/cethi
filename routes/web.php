@@ -53,6 +53,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/job-orders/{jobOrder}', [JobOrderController::class, 'show'])->name('job-orders.show');
     Route::get('/job-orders/{jobOrder}/print', [JobOrderController::class, 'print'])->name('job-orders.print');
     Route::get('/job-orders/{jobOrder}/bill', [JobOrderController::class, 'bill'])->name('job-orders.bill');
+    Route::get('/job-orders/{jobOrder}/lifting-letter', [JobOrderController::class, 'liftingLetter'])->name('job-orders.lifting-letter');
 
     // Customers
     Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
@@ -128,6 +129,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/job-orders/{jobOrder}/edit', [JobOrderController::class, 'edit'])->name('job-orders.edit');
         Route::put('/job-orders/{jobOrder}', [JobOrderController::class, 'update'])->name('job-orders.update');
         Route::post('/job-orders/{jobOrder}/bill', [JobOrderController::class, 'saveBill'])->name('job-orders.bill.save');
+        Route::post('/job-orders/{jobOrder}/lifting-letter', [JobOrderController::class, 'saveLiftingLetter'])->name('job-orders.lifting-letter.save');
         Route::patch('/job-orders/{jobOrder}/status', [JobOrderController::class, 'updateStatus'])->name('job-orders.status');
         Route::delete('/job-orders/{jobOrder}', [JobOrderController::class, 'destroy'])->name('job-orders.destroy');
 

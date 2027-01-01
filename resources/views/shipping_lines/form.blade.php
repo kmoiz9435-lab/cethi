@@ -38,6 +38,11 @@
                         <input type="email" id="email" name="email" value="{{ old('email', $line->email) }}">
                         @error('email') <div class="error-text">{{ $message }}</div> @enderror
                     </div>
+                    <div class="field">
+                        <label for="opening_balance">Opening Balance (PKR)</label>
+                        <input type="number" step="0.01" id="opening_balance" name="opening_balance" value="{{ old('opening_balance', $line->opening_balance ?? 0) }}" placeholder="0">
+                        @error('opening_balance') <div class="error-text">{{ $message }}</div> @enderror
+                    </div>
                     <div class="field col-2">
                         <label for="notes">Notes</label>
                         <textarea id="notes" name="notes">{{ old('notes', $line->notes) }}</textarea>

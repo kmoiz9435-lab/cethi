@@ -64,8 +64,9 @@ class CustomerController extends Controller
             'vouchers' => fn ($q) => $q->with('jobOrder')->orderBy('voucher_date')->orderBy('id'),
         ]);
 
-        $billed = $customer->totalBilled();
-        $received = $customer->totalReceived();
+        $ob = (float) ($customer->opening_balance ?? 0);
+        $billed = $customer->totalBilled() + ($ob > 0 ? $ob : 0);
+        $received = $customer->totalReceived() + ($ob < 0 ? abs($ob) : 0);
         $balance = $billed - $received;
 
         return view('customers.print', compact('customer', 'billed', 'received', 'balance'));
@@ -126,13 +127,17 @@ class CustomerController extends Controller
 
     private function validated(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'company' => ['nullable', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email', 'max:150'],
             'address' => ['nullable', 'string', 'max:1000'],
+            'opening_balance' => ['nullable', 'numeric'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
+        $data['opening_balance'] = $data['opening_balance'] ?? 0;
+
+        return $data;
     }
 }

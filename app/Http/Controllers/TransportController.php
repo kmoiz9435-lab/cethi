@@ -39,6 +39,7 @@ class TransportController extends Controller
                 $primary = $group->first(fn ($t) => filled($t->transport_phone) || filled($t->transport_address) || filled($t->notes))
                     ?? $group->first();
 
+                $opening = (float) $group->sum('opening_balance');
                 $total = (float) $group->sum(fn ($t) => $t->totalCost());
                 $paid = (float) $paymentVouchers
                     ->filter(fn ($v) => strtolower(trim((string) $v->party)) === $norm)
@@ -52,9 +53,10 @@ class TransportController extends Controller
                     'transport_phone' => $group->pluck('transport_phone')->first(fn ($v) => filled($v)),
                     'transport_address' => $group->pluck('transport_address')->first(fn ($v) => filled($v)),
                     'notes' => $group->pluck('notes')->first(fn ($v) => filled($v)),
+                    'opening_balance' => $opening,
                     'total' => $total,
                     'paid' => $paid,
-                    'balance' => $total - $paid,
+                    'balance' => $opening + $total - $paid,
                 ];
             })
             ->sortBy('transport_name', SORT_NATURAL | SORT_FLAG_CASE)
@@ -157,6 +159,7 @@ class TransportController extends Controller
             'fare_amount' => ['nullable', 'numeric', 'min:0'],
             'diesel_amount' => ['nullable', 'numeric', 'min:0'],
             'other_expense' => ['nullable', 'numeric', 'min:0'],
+            'opening_balance' => ['nullable', 'numeric'],
             'status' => ['nullable', 'in:planned,in_transit,completed,cancelled'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -165,6 +168,7 @@ class TransportController extends Controller
         $data['status'] = $data['status'] ?? 'planned';
         $data['diesel_amount'] = $data['diesel_amount'] ?? 0;
         $data['other_expense'] = $data['other_expense'] ?? 0;
+        $data['opening_balance'] = $data['opening_balance'] ?? 0;
 
         return $data;
     }

@@ -213,7 +213,7 @@ class StaffController extends Controller
 
     private function validated(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'designation' => ['nullable', 'string', 'max:100'],
             'phone' => ['nullable', 'string', 'max:50'],
@@ -221,7 +221,11 @@ class StaffController extends Controller
             'joining_date' => ['nullable', 'date'],
             'salary' => ['nullable', 'numeric', 'min:0'],
             'daily_payment' => ['nullable', 'numeric', 'min:0'],
+            'opening_balance' => ['nullable', 'numeric'],
             'address' => ['nullable', 'string', 'max:1000'],
         ]);
+        $data['opening_balance'] = $data['opening_balance'] ?? 0;
+
+        return $data;
     }
 }

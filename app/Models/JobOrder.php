@@ -16,11 +16,12 @@ class JobOrder extends Model
         'commodity', 'assessable_value', 'insurance', 'insurance_commission_percent', 'insurance_commission_amount', 'duty', 'insurance_company',
         'do_status', 'do_payment_amount', 'do_payment_date',
         'size', 'qty', 'rate', 'total_amount', 'custom_expense', 'custom_expense_ao', 'custom_expense_pa', 'custom_expense_dc', 'custom_expense_other',
-        'status', 'order_date', 'delivery_date', 'return_date', 'notes', 'bill_data', 'created_by',
+        'status', 'order_date', 'delivery_date', 'return_date', 'notes', 'bill_data', 'lifting_letter_data', 'created_by',
     ];
 
     protected $casts = [
         'bill_data' => 'array',
+        'lifting_letter_data' => 'array',
     ];
 
     public function customer(): BelongsTo

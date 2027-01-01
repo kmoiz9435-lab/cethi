@@ -71,6 +71,18 @@ class InsuranceCompanyController extends Controller
             ->get();
 
         $entries = collect();
+        $insOb = (float) ($insuranceCompany->opening_balance ?? 0);
+        if ($insOb != 0.0) {
+            $entries->push([
+                'date' => '0000-00-00',
+                'sort_id' => 0,
+                'doc' => 'OB',
+                'particulars' => 'Opening Balance',
+                'credit' => $insOb > 0 ? $insOb : 0.0,
+                'debit' => $insOb < 0 ? abs($insOb) : 0.0,
+                'url' => route('insurance-companies.edit', $insuranceCompany),
+            ]);
+        }
         foreach ($orders as $o) {
             $comm = (float) ($o->insurance_commission_amount ?? 0);
             if ($comm <= 0 && (float) ($o->duty ?? 0) <= 0) {
@@ -113,7 +125,7 @@ class InsuranceCompanyController extends Controller
         $totalAssessment = (float) $orders->sum('assessable_value');
         $totalCommission = (float) $orders->sum('insurance_commission_amount');
         $totalPaid = (float) $vouchers->where('type', 'payment')->sum('amount');
-        $balance = $totalCommission - $totalPaid;
+        $balance = $insOb + $totalCommission - $totalPaid;
 
         return view('insurance_companies.show', [
             'company' => $insuranceCompany,
@@ -164,14 +176,18 @@ class InsuranceCompanyController extends Controller
 
     private function validated(Request $request, ?int $ignoreId = null): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:150', Rule::unique('insurance_companies', 'name')->ignore($ignoreId)],
             'contact_person' => ['nullable', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email', 'max:150'],
             'default_commission_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'payment_account' => ['nullable', 'string', 'max:150'],
+            'opening_balance' => ['nullable', 'numeric'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
+        $data['opening_balance'] = $data['opening_balance'] ?? 0;
+
+        return $data;
     }
 }

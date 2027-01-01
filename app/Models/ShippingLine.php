@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ShippingLine extends Model
 {
-    protected $fillable = ['name', 'contact_person', 'phone', 'email', 'notes'];
+    protected $fillable = ['name', 'contact_person', 'phone', 'email', 'opening_balance', 'notes'];
 
     public function deposits(): HasMany
     {

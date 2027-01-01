@@ -9,7 +9,7 @@ class Staff extends Model
 {
     protected $table = 'staff';
 
-    protected $fillable = ['user_id', 'emp_no', 'name', 'designation', 'phone', 'email', 'joining_date', 'salary', 'daily_payment', 'address', 'is_active'];
+    protected $fillable = ['user_id', 'emp_no', 'name', 'designation', 'phone', 'email', 'joining_date', 'salary', 'daily_payment', 'opening_balance', 'address', 'is_active'];
 
     protected $casts = ['is_active' => 'boolean'];
 

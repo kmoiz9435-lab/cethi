@@ -38,7 +38,7 @@
                         <th>Transport Name</th>
                         <th>Phone</th>
                         <th>Address</th>
-                        <th>Notes</th>
+                        <th class="text-end">Opening Balance</th>
                         <th class="text-end">Total</th>
                         <th class="text-end">Paid</th>
                         <th class="text-end">Balance</th>
@@ -52,7 +52,7 @@
                             <td class="strong"><a class="link" href="{{ route('ledgers', ['tab' => 'transport', 'transport_name' => $tr->transport_name]) }}">{{ $tr->transport_name }}</a></td>
                             <td>{{ $tr->transport_phone ?: '-' }}</td>
                             <td>{{ $tr->transport_address ?: '-' }}</td>
-                            <td>{{ $tr->notes ?: '-' }}</td>
+                            <td class="text-end num">{{ pkr($tr->opening_balance ?? 0) }}</td>
                             <td class="text-end num">{{ pkr($tr->total) }}</td>
                             <td class="text-end num v-green">{{ pkr($tr->paid) }}</td>
                             <td class="text-end num strong {{ $tr->balance > 0 ? 'v-red' : 'v-green' }}">{{ pkr($tr->balance) }}</td>

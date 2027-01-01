@@ -96,6 +96,12 @@
                     </div>
 
                     <div class="field">
+                        <label for="order_date">Order Date</label>
+                        <input type="date" id="order_date" name="order_date" value="{{ old('order_date', $order->order_date ? \Illuminate\Support\Carbon::parse($order->order_date)->toDateString() : now()->toDateString()) }}">
+                        @error('order_date') <div class="error-text">{{ $message }}</div> @enderror
+                    </div>
+
+                    <div class="field">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
                             <label style="margin:0;">Container No.(s)</label>
                             <button type="button" class="btn btn-outline btn-sm" id="add-jo-container-btn" style="padding:2px 8px;font-size:11px;">+ Add</button>
@@ -582,6 +588,7 @@
                     <div class="fv-wrap">
                         @if($order->exists)
                             <div class="fv-actions no-print">
+                                <a href="{{ route('job-orders.lifting-letter', $order) }}" class="btn btn-outline btn-sm">Vehicle Lifting Letter</a>
                                 <a href="{{ route('job-orders.print', $order) }}" target="_blank" class="btn btn-dark btn-sm">Print / Save as PDF</a>
                             </div>
                         @endif
